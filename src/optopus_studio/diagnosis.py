@@ -144,7 +144,7 @@ class Diagnosis:
         return own if p.known is None else min(own, self.score(p.known))
 
     def gap(self, p: Probed) -> float:
-        """The mean distance of an instance's runs from the best known, relative to it.
+        """The distance of an instance's mean from the best known, relative to the larger.
 
         Args:
             p: The instance.
@@ -153,7 +153,8 @@ class Diagnosis:
             The gap; 0 when every run reached the best known.
         """
         ref = self.reference(p)
-        return (statistics.fmean(self.scores(p)) - ref) / max(abs(ref), bench.TIE)
+        mean = statistics.fmean(self.scores(p))
+        return bench.relative(mean - ref, mean, ref)
 
     def distinct(self, p: Probed) -> int:
         """How many different objectives an instance's runs ended at.
@@ -201,14 +202,15 @@ class Diagnosis:
 
         Returns:
             By neighborhood: the runs it improved, the runs probed, and the mean gain over the
-            runs probed, relative to each run's best.
+            runs probed, relative to the larger of each run's best and what the probe reached.
         """
         found: dict[str, list[float]] = {}
         for p in self.instances:
             for run in p.runs:
                 best = self.score(run["best_objective"])
                 for name, after in run["probes"].items():
-                    gain = (best - self.score(after)) / max(abs(best), bench.TIE)
+                    probed = self.score(after)
+                    gain = bench.relative(best - probed, best, probed)
                     found.setdefault(name, []).append(gain if gain > SAME else 0.0)
         return {
             name: (sum(1 for g in gains if g > 0), len(gains), statistics.fmean(gains))

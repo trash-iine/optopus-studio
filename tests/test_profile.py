@@ -137,10 +137,11 @@ def test_one_that_leads_early_and_one_that_ends_best_make_a_sequential():
     profile = made({"fast": {"a": FAST, "b": FAST}, "slow": {"a": SLOW, "b": SLOW}})
     assert profile.best_so_far(FAST, 0.1) == 20.0
     assert profile.best_so_far(SLOW, 0.1) == 100.0
-    assert profile.anytime(profile.profiled[1]) == pytest.approx([9.0, 9.0, 9.0, 0.0])
+    # 100 and 20 against the best 10, each relative to the larger: 90% and 50%.
+    assert profile.anytime(profile.profiled[1]) == pytest.approx([0.9, 0.9, 0.9, 0.0])
     (reading,) = profile.readings
     assert reading.startswith(
-        "fast leads at 10% of the budget (gap 100% vs 900%, ahead by 0.1% or more on 2 of 2"
+        "fast leads at 10% of the budget (gap 50% vs 90%, ahead by 0.1% or more on 2 of 2"
     )
     assert "try Sequential [fast, slow]" in reading
 

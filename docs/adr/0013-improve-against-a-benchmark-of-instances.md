@@ -51,7 +51,9 @@ Option 2 (`bench.py`), driven by the agent through tools.
   reference cannot decode, is rejected: it changed the problem, not the search. This is
   `verify.py`'s objective check, generalized.
 - **The verdict** comes from a one-sided Wilcoxon signed-rank test over all pairs, each pair's gain
-  relative to the baseline's mean on its instance, so instances of different scales count alike.
+  relative to the larger of the two sides' mean magnitudes on its instance, so instances of
+  different scales count alike, and one whose baseline reaches 0 (an objective that counts
+  violations) gives a loss of 100% rather than an unbounded one.
   "Better" also needs the mean worsening over the instances, counted one way so a gain on one
   instance cannot hide a loss on another, to stay within 1%. A significant gain with more
   worsening is "mixed". The test is exact up to 200 pairs, using only the standard library.
