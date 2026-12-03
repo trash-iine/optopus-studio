@@ -593,7 +593,8 @@ class Tuning:
     def gain(self, s: Setting) -> tuple[float, int] | None:
         """The mean gain of ``s`` over the revision's settings on the tasks both ran.
 
-        The gain is relative to the revision's objective; positive is better.
+        The gain is relative to the larger of the two objectives (``bench.relative``); positive
+        is better.
 
         Args:
             s: The setting.
@@ -605,8 +606,11 @@ class Tuning:
         if not shared:
             return None
         gains = [
-            (self.score(self.default.results[t]) - self.score(s.results[t]))
-            / max(abs(self.default.results[t]), bench.TIE)
+            bench.relative(
+                self.score(self.default.results[t]) - self.score(s.results[t]),
+                self.default.results[t],
+                s.results[t],
+            )
             for t in shared
         ]
         return statistics.fmean(gains), len(shared)
@@ -1225,7 +1229,7 @@ def signs(t: Tuning) -> list[str]:
             }
             winner = min(means, key=means.__getitem__)
             winners.append((entry.name, winner))
-            margin = (means[best.id] - means[winner]) / max(abs(means[best.id]), bench.TIE)
+            margin = bench.relative(means[best.id] - means[winner], means[best.id], means[winner])
             apart = apart or margin >= bench.WORSENING_LIMIT
         if apart and len({winner for _, winner in winners}) > 1:
             shown = ", ".join(f"{name} #{winner}" for name, winner in winners)

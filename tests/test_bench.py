@@ -64,6 +64,61 @@ def test_the_normal_approximation_agrees_with_the_exact_test(monkeypatch):
     assert approximate[1] == pytest.approx(exact[1], abs=0.01)
 
 
+def finished(objective: float, run: int = 0) -> bench.RunFinished:
+    """A run that ended at ``objective``."""
+    return bench.RunFinished(
+        run=run,
+        variant=0,
+        seed=run,
+        best_objective=objective,
+        initial_objective=objective,
+        solution=None,
+        trajectory=[],
+        iterations=1,
+        best_iteration=0,
+        time_to_best_secs=0.0,
+        total_time_secs=0.0,
+    )
+
+
+def paired(name: str, baseline: list[float], candidate: list[float]) -> bench.InstanceResult:
+    """An instance on which the two sides, minimizing, ended at these objectives."""
+    return bench.InstanceResult(
+        name=name,
+        sha256="",
+        baseline=[finished(x, i) for i, x in enumerate(baseline)],
+        candidate=[finished(x, i) for i, x in enumerate(candidate)],
+        higher_is_better=False,
+    )
+
+
+def test_a_difference_is_relative_to_the_larger_value():
+    assert bench.relative(10 - 8, 10, 8) == pytest.approx(0.2)
+    assert bench.relative(100 - 101, 100, 101) == pytest.approx(-1 / 101)
+    assert bench.relative(0 - 3, 0, 3) == -1.0
+    assert bench.relative(3 - 0, 3, 0) == 1.0
+    assert bench.relative(0.0, 0, 0) == 0.0
+    assert bench.relative(-1e-16, 0, 1e-16) == pytest.approx(-1e-7)
+    assert bench.relative(-math.inf, 5, math.inf) == -1.0
+
+
+def test_an_instance_whose_baseline_reaches_zero_counts_like_any_other():
+    evaluation = bench.Evaluation(
+        id=0,
+        split="validation",
+        spec=bench.BenchSpec(max_duration_secs=None, max_iteration=10),
+        candidate={},
+        baseline={},
+        instances=[paired("hard", [10] * 5, [8] * 5), paired("easy", [0] * 5, [0, 0, 0, 0, 1])],
+    )
+    evaluation.judge()
+    hard, easy = evaluation.instances
+    assert hard.gain == pytest.approx(0.2)
+    assert easy.gain == pytest.approx(-1.0)
+    assert evaluation.worsening == pytest.approx(0.5)
+    assert evaluation.verdict == "same"
+
+
 def test_the_same_files_are_judged_the_same(home):
     project, rev = tsp_bench(home)
     evaluation = evaluate(project, rev)

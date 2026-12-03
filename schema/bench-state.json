@@ -608,7 +608,7 @@
           "type": "number"
         },
         "gain": {
-          "description": "The mean gain over the paired runs, relative to the baseline's mean objective; + is better.",
+          "description": "The mean gain over the paired runs, relative to the larger of the two sides' mean objectives in magnitude; + is better.",
           "title": "Gain",
           "type": "number"
         },

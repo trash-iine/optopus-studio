@@ -827,8 +827,8 @@ class BenchInstanceResult(Strict):
 
     name: str
     gain: float = Field(
-        description="The mean gain over the paired runs, relative to the "
-        "baseline's mean objective; + is better."
+        description="The mean gain over the paired runs, relative to the larger of the "
+        "two sides' mean objectives in magnitude; + is better."
     )
     outcome: Literal["better", "same", "worse"]
     baseline: float = Field(description="The baseline's mean best objective.")
