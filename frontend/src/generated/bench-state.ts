@@ -150,7 +150,7 @@ export type Baseline = number;
  */
 export type Candidate = number;
 /**
- * The mean gain over the paired runs, relative to the baseline's mean objective; + is better.
+ * The mean gain over the paired runs, relative to the larger of the two sides' mean objectives in magnitude; + is better.
  */
 export type Gain3 = number;
 export type Name2 = string;

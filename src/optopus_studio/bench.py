@@ -9,9 +9,10 @@ them:
 - **reference**: the baseline's model scores every solution the candidate found again. A
   candidate whose model scores its solutions otherwise, or finds solutions the baseline's model
   cannot decode, has changed the problem rather than the algorithm, and is rejected.
-- **paired**: each pair of runs differs by a gain relative to the baseline's mean on that
-  instance, so instances of different scales count alike. A Wilcoxon signed-rank test over all
-  pairs says whether the candidate is better, or worse.
+- **paired**: each pair of runs differs by a gain relative to the instance's scale, the larger
+  of the two sides' mean magnitudes on it, so instances of different scales count alike and an
+  instance whose baseline reaches 0 counts no more than another. A Wilcoxon signed-rank test
+  over all pairs says whether the candidate is better, or worse.
 - **per instance**: how many instances got better, stayed or got worse, and the mean worsening
   over the instances, counted one way only, so a gain on one cannot hide a loss on another.
 
@@ -253,6 +254,29 @@ def instances_of(spec: BenchSpec, split: Split) -> list[BenchInstance]:
     """
     wanted = ("train", "validation") if split == "all" else (split,)
     return [i for i in spec.instances if i.split in wanted]
+
+
+def relative(diff: float, *values: float) -> float:
+    """A difference relative to the larger in magnitude of the values it is between.
+
+    Relative to the larger rather than to one of them, a difference from 0 is at most 100% of
+    the other value instead of unbounded, the same way Berthold's primal gap measures a gap to a
+    best known of 0. A difference small next to the values reads almost as it would relative to
+    either, and a larger one stays in the same order. Values within ``TIE`` of 0 count as
+    ``TIE``, so a rounding residual near 0 stays as small as it is.
+
+    Args:
+        diff: The difference.
+        values: The values it is between.
+
+    Returns:
+        The relative difference; within ±100% when the values share a sign, ±200% otherwise, and
+        ±100% from an infinite value.
+    """
+    scale = max(*(abs(v) for v in values), TIE)
+    if math.isinf(scale):
+        return 0.0 if math.isnan(diff) else math.copysign(1.0, diff)
+    return diff / scale
 
 
 def _sha256(text: str) -> str:
@@ -557,7 +581,8 @@ class InstanceResult:
         baseline: The baseline's runs.
         candidate: The candidate's runs, paired with the baseline's by seed.
         higher_is_better: The direction the objectives are ranked in.
-        gains: Each pair's gain relative to the baseline's mean; positive is better.
+        gains: Each pair's gain relative to the instance's scale, the larger of the two sides'
+            mean magnitudes (``relative``); positive is better.
     """
 
     name: str
@@ -570,10 +595,12 @@ class InstanceResult:
     def __post_init__(self) -> None:
         """Pairs the runs into gains."""
         sign = -1.0 if self.higher_is_better else 1.0
-        base = [r.best_objective for r in self.baseline]
-        scale = max(abs(statistics.fmean(base)), TIE)
+        sizes = [
+            statistics.fmean(abs(r.best_objective) for r in side)
+            for side in (self.baseline, self.candidate)
+        ]
         self.gains = [
-            sign * (b.best_objective - c.best_objective) / scale
+            relative(sign * (b.best_objective - c.best_objective), *sizes)
             for b, c in zip(self.baseline, self.candidate, strict=True)
         ]
 
@@ -1344,7 +1371,8 @@ def report(evaluation: Evaluation) -> str:
         return "\n".join([*lines, f"REJECTED: {e.reference}"])
     lines.append(f"reference: {e.reference}")
     lines.append(
-        "per instance: gain relative to the baseline's mean (+ is better), wins/ties/losses "
+        "per instance: gain relative to the larger of the two sides' means (+ is better), "
+        "wins/ties/losses "
         "over the paired runs, then baseline -> candidate"
     )
     for i in e.instances:

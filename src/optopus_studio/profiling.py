@@ -153,7 +153,7 @@ class Profile:
         return best
 
     def gap(self, p: Profiled, instance: str, fraction: float) -> float:
-        """The mean distance of ``p``'s best so far from the instance's best, relative to it.
+        """The mean relative distance (``bench.relative``) of ``p``'s best so far from the best.
 
         Args:
             p: The heuristic.
@@ -164,9 +164,9 @@ class Profile:
             The mean gap; 0 when the heuristic reached the best in every run.
         """
         ref = self.reference(instance)
-        scale = max(abs(ref), bench.TIE)
         return statistics.fmean(
-            (self.best_so_far(r, fraction) - ref) / scale for r in p.runs[instance]
+            bench.relative(best - ref, best, ref)
+            for best in (self.best_so_far(r, fraction) for r in p.runs[instance])
         )
 
     def anytime(self, p: Profiled) -> list[float]:
@@ -427,9 +427,9 @@ def readings(t: Profile) -> list[str]:
     winners = t.winners()
     if len(set(winners.values())) > 1:
         margins = {
-            i: (t.mean(leader, i) - min(t.mean(v, i) for v in alive))
-            / max(abs(t.mean(leader, i)), bench.TIE)
+            i: bench.relative(lead - best, lead, best)
             for i in t.instances
+            for lead, best in [(t.mean(leader, i), min(t.mean(v, i) for v in alive))]
         }
         if max(margins.values()) >= bench.WORSENING_LIMIT:
             shown = ", ".join(f"{i} {w}" for i, w in winners.items())

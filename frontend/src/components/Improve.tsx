@@ -198,7 +198,7 @@ export function Improve({ project, version, progress }: Props) {
         <section className="card table-wrap">
           <h3>
             Changes judged{" "}
-            <span className="sub">newest first; gain relative to the baseline, + is better</span>
+            <span className="sub">newest first; relative gain, + is better</span>
           </h3>
           <table className="attempts">
             <thead>
