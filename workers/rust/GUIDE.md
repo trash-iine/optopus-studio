@@ -50,6 +50,11 @@ For a problem written in Python, implement, mirroring the Python class:
 | `tabu_keys(problem, move)` | `impl EnabledTabu` with `TabuKey::DenseVar(i)` for one small int, `TabuKey::Pair(i, j)` or `TabuKey::Triple(i, j, k)` for a tuple, and `fn tabu_policy(&self) -> Option<&dyn EnabledTabu> { Some(self) }` in `MoveToNeighbor` |
 | `minimize`, `objective`, `encode_solution` | `impl StudioProblem` |
 
+Every heuristic compares solutions and moves through `Rankable`. Write
+`rank_by_objective!(MySolution, MyMove);` once, naming the solution and every move type, to rank
+each by its `Evaluate` (a move by the change it makes). optopus's `#[derive(Rankable)]` does not
+compile in a port, which depends on `optopus-studio-worker` and not on `optopus`.
+
 `StudioProblem` asks for:
 
 - `const NAME` — the Python class name.

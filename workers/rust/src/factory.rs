@@ -10,8 +10,8 @@ use std::time::Duration;
 use optopus::heuristic::{Iterated, ParallelTempering, PopulationAnnealing, Restart, Sequential};
 use optopus::prelude::{
     BangBangSimulatedAnnealing, BeamSearch, EnabledTabu, Evaluate, Heuristic,
-    LateAcceptanceHillClimbing, LocalSearch, MoveToNeighbor, RandomWalk, SimulatedAnnealing,
-    StopCondition, TabuSearch, VariableNeighborhoodSearch,
+    LateAcceptanceHillClimbing, LocalSearch, MoveToNeighbor, RandomWalk, Rankable,
+    SimulatedAnnealing, StopCondition, TabuSearch, VariableNeighborhoodSearch,
 };
 use serde_json::{Map, Value};
 
@@ -19,14 +19,14 @@ use crate::StudioProblem;
 
 /// What a move type needs to run under every generic heuristic.
 pub trait Neighbor<P: StudioProblem>:
-    MoveToNeighbor<P> + Evaluate + Clone + EnabledTabu + Send + Sync + 'static
+    MoveToNeighbor<P> + Evaluate + Rankable + Clone + EnabledTabu + Send + Sync + 'static
 {
 }
 
 impl<P, N> Neighbor<P> for N
 where
     P: StudioProblem,
-    N: MoveToNeighbor<P> + Evaluate + Clone + EnabledTabu + Send + Sync + 'static,
+    N: MoveToNeighbor<P> + Evaluate + Rankable + Clone + EnabledTabu + Send + Sync + 'static,
 {
 }
 

@@ -17,9 +17,41 @@ pub use protocol::{SolveRequest, Variant, WorkerEvent};
 pub use serve::{derive_seed, serve};
 pub use {optopus, serde_json};
 
+/// Ranks each of the given types by its objective, the order optopus's `#[derive(Rankable)]`
+/// gives a type with no `rankable` attribute.
+///
+/// Every heuristic compares solutions, and moves, through `Rankable`, so a port's solution and
+/// each of its moves need it. The derive names the `optopus` crate, which a port does not depend
+/// on, so a port writes `rank_by_objective!(Solution, Move);` instead. Each type must implement
+/// `Evaluate`; a move evaluates to the change it makes to the objective. It also implements
+/// `RankKeys<1>`, so `is_better_after_move(self, src, other)` can be the whole body of
+/// `move_to_be_better_than`.
+///
+/// ```ignore
+/// rank_by_objective!(Assignment, Move);
+/// ```
+#[macro_export]
+macro_rules! rank_by_objective {
+    ($($ty:ty),+ $(,)?) => {$(
+        impl $crate::optopus::trait_defs::Rankable for $ty {
+            fn is_better_than(&self, other: &Self) -> bool {
+                $crate::optopus::trait_defs::is_better_by_objective(self, other)
+            }
+        }
+
+        impl $crate::optopus::trait_defs::RankKeys<1> for $ty {
+            fn rank_keys(&self) -> [f64; 1] {
+                [$crate::optopus::trait_defs::Evaluate::evaluate(self).minimized()]
+            }
+        }
+    )+};
+}
+
 /// Everything a port usually needs, in one `use optopus_studio_worker::prelude::*;`.
 pub mod prelude {
-    pub use crate::{Neighbor, NeighborVisitor, StudioProblem, serve, unknown_neighbor};
+    pub use crate::{
+        Neighbor, NeighborVisitor, StudioProblem, rank_by_objective, serve, unknown_neighbor,
+    };
     pub use optopus::building_blocks::search::{TabuKey, TabuMemory};
     pub use optopus::error::OptError;
     pub use optopus::prelude::*;
