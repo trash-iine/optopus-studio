@@ -272,6 +272,15 @@
       "additionalProperties": false,
       "description": "One entry of the conversation as the GUI shows it.",
       "properties": {
+        "images": {
+          "default": [],
+          "description": "The uploads the agent was shown with the text (docs/adr/0022).",
+          "items": {
+            "type": "string"
+          },
+          "title": "Images",
+          "type": "array"
+        },
         "role": {
           "description": "'studio' is the studio's own message to the agent: the brief of a round of an improvement campaign, or its end (docs/adr/0019).",
           "enum": [
@@ -290,7 +299,8 @@
       },
       "required": [
         "role",
-        "text"
+        "text",
+        "images"
       ],
       "title": "ChatEntry",
       "type": "object"

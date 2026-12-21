@@ -29,7 +29,7 @@ import subprocess
 import tempfile
 import tomllib
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -351,11 +351,12 @@ class CodexBackend:
                 "turn/interrupt", {"threadId": self.thread_id, "turnId": self.turn_id}
             )
 
-    async def turn(self, text: str) -> AsyncIterator[AgentEvent]:
+    async def turn(self, text: str, images: Sequence[Path] = ()) -> AsyncIterator[AgentEvent]:
         """Sends the user's message and streams the turn.
 
         Args:
             text: The user's message.
+            images: The images to show Codex with it; the app-server reads them from disk.
 
         Yields:
             What the chat shows of the turn, ending with the turn's result.
@@ -370,9 +371,10 @@ class CodexBackend:
             if isinstance(event, Exception):
                 self.events.put_nowait(event)
         self.turn_error = None
+        shown = [{"type": "localImage", "path": str(path.resolve())} for path in images]
         params: dict[str, Any] = {
             "threadId": self.thread_id,
-            "input": [{"type": "text", "text": text}],
+            "input": [*shown, {"type": "text", "text": text}],
         }
         if self.effort:
             params["effort"] = self.effort
@@ -516,6 +518,37 @@ class CodexBackend:
                 error = (turn.get("error") or {}).get("message") or self.turn_error or "failed"
             self.events.put_nowait(TurnResult(session_id=self.thread_id, error=error))
 
+    async def shown(self, content: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """A tool's answer as the app-server takes it, with its images shown to the model.
+
+        The images go into the turn as the user's input. A dynamic tool may answer with images,
+        but a model in code mode calls it from JavaScript, where one is only a long text.
+
+        Args:
+            content: The answer's blocks, in MCP's form.
+
+        Returns:
+            The items to answer the call with. They hold the images only when the turn did not
+            take them.
+        """
+        items = [{"type": "inputText", "text": b["text"]} for b in content if b["type"] == "text"]
+        images = [data_url(block) for block in content if block["type"] == "image"]
+        if not images:
+            return items
+        try:
+            await self.request(
+                "turn/steer",
+                {
+                    "threadId": self.thread_id,
+                    "expectedTurnId": self.turn_id,
+                    "input": [{"type": "image", "url": url} for url in images],
+                },
+            )
+        except RpcError as exc:
+            log.warning("codex took no image into the turn: %s", exc)
+            return items + [{"type": "inputImage", "imageUrl": url} for url in images]
+        return [*items, {"type": "inputText", "text": "The image follows as the next message."}]
+
     async def answer(self, message: dict[str, Any]) -> None:
         """Answers a request from the app-server: runs a studio tool, or refuses anything else.
 
@@ -543,17 +576,28 @@ class CodexBackend:
             except Exception as exc:
                 log.exception("tool %s failed", name)
                 result = text_result(f"{name} failed: {exc}", is_error=True)
-        text = "\n".join(c["text"] for c in result["content"] if c.get("type") == "text")
         with contextlib.suppress(ConnectionError):
             await self.send(
                 {
                     "id": message["id"],
                     "result": {
-                        "contentItems": [{"type": "inputText", "text": text}],
+                        "contentItems": await self.shown(result["content"]),
                         "success": not result.get("is_error", False),
                     },
                 }
             )
+
+
+def data_url(image: dict[str, Any]) -> str:
+    """An image of a tool's answer as a data URL.
+
+    Args:
+        image: The image's block, in MCP's form.
+
+    Returns:
+        The URL.
+    """
+    return f"data:{image['mimeType']};base64,{image['data']}"
 
 
 async def list_models() -> list[ModelChoice]:
@@ -589,7 +633,8 @@ def model_choice(entry: dict[str, Any], default: str | None) -> ModelChoice:
 
     Args:
         entry: The entry: ``model``, ``displayName``, ``description``, ``isDefault``,
-            ``supportedReasoningEfforts`` and ``defaultReasoningEffort``.
+            ``supportedReasoningEfforts``, ``defaultReasoningEffort`` and ``inputModalities``,
+            which an older list leaves out for a model that reads text and images.
         default: ``OPTOPUS_STUDIO_CODEX_MODEL``, which replaces Codex's default, if set.
 
     Returns:
@@ -604,4 +649,5 @@ def model_choice(entry: dict[str, Any], default: str | None) -> ModelChoice:
         efforts=efforts,
         default_effort=entry.get("defaultReasoningEffort") or None,
         is_default=model == default if default else bool(entry.get("isDefault")),
+        images="image" in entry.get("inputModalities", ["image"]),
     )

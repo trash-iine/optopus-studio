@@ -30,7 +30,7 @@ class Scripted:
     async def interrupt(self) -> None:
         pass
 
-    async def turn(self, text):
+    async def turn(self, text, images=()):
         self.heard.append(text)
         error = await self.script(len(self.heard), text)
         yield TurnResult(session_id="s", error=error)

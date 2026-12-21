@@ -207,3 +207,31 @@ def test_the_benchmark_is_served_for_the_improve_tab(client, home):
     assert state["evaluations"] == []
     assert state["tunings"] == []
     assert client.get("/api/projects/0123456789ab/bench").status_code == 404
+
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def test_an_attached_image_is_served_and_no_other_upload(client, home):
+    project_id = client.post("/api/projects").json()["id"]
+    url = f"/api/projects/{project_id}/uploads"
+    # As a browser names a pasted image, with a name that has to be escaped in the address.
+    kept = client.post(url, params={"name": "\u56f3 1.png"}, content=PNG).json()["name"]
+    client.post(url, params={"name": "a.csv"}, content=b"a\n1\n")
+
+    image = client.get(f"{url}/{kept}")
+    assert (image.content, image.headers["content-type"]) == (PNG, "image/png")
+    assert image.headers["x-content-type-options"] == "nosniff"
+    for name in ("a.csv", "gone.png", "..%2Fmeta.json"):
+        assert client.get(f"{url}/{name}").status_code == 404
+
+
+def test_a_message_names_only_attached_images(client, home):
+    project_id = client.post("/api/projects").json()["id"]
+    with client.websocket_connect(f"/api/projects/{project_id}/ws") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "user_message", "text": "look", "images": ["gone.png"]})
+        assert "no upload" in ws.receive_json()["error"]
+        ws.send_json({"type": "user_message", "text": "look", "images": ["a.png"] * 21})
+        assert "up to 20 images" in ws.receive_json()["error"]
+    assert Project.open(project_id).chat() == []

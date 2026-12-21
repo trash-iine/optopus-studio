@@ -18,6 +18,10 @@ export type Efforts = string[];
  */
 export type Id = string;
 /**
+ * Whether the model reads images.
+ */
+export type Images = boolean;
+/**
  * Whether the agent runs on this model unless told otherwise.
  */
 export type IsDefault = boolean;
@@ -42,6 +46,7 @@ export interface ModelChoice {
   description: Description;
   efforts: Efforts;
   id: Id;
+  images: Images;
   is_default: IsDefault;
   name: Name;
 }

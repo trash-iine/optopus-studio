@@ -383,7 +383,7 @@ describe("the improve tab", () => {
       type: "event",
       event: { type: "studio_message", text: "[studio] Improvement campaign, round 1." },
     });
-    expect(said.chat).toEqual([{ role: "studio", text: "[studio] Improvement campaign, round 1." }]);
+    expect(said.chat).toEqual([{ role: "studio", text: "[studio] Improvement campaign, round 1.", images: [] }]);
     expect(said.benchVersion).toBe(1);
 
     const state = { ...STATE, campaign: { ...kept, reason: "its 5 rounds are spent" } };

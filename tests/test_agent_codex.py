@@ -10,6 +10,8 @@ import pytest
 from optopus_studio.agent import SYSTEM_PROMPT, AgentSession, Tools, agent_choices
 from optopus_studio.agent_codex import (
     FEATURES_OFF,
+    CodexBackend,
+    RpcError,
     codex_unavailable,
     config_overrides,
     list_models,
@@ -232,6 +234,8 @@ def test_codexs_models_are_the_ones_its_app_server_lists(codex):
         ("gpt-small", "GPT-SMALL", ["low"], False),
     ]
     assert models[0].default_effort == "low"
+    # A list from before modalities says nothing, and its models read images.
+    assert [m.images for m in models] == [True, False]
     assert [c.get("cursor") for c in calls(codex, "model/list")] == [None, "2"]
 
 
@@ -258,3 +262,62 @@ def test_codex_runs_on_its_defaults_unless_the_project_chose(home, codex):
     assert "model" not in start
     (turn,) = calls(codex, "turn/start")
     assert "effort" not in turn
+
+
+def test_codex_is_shown_the_images_of_a_message(home, codex):
+    project = codex_project(home)
+    project.save_upload("plan.png", b"\x89PNG\r\n\x1a\n")
+
+    async def main():
+        recorder = Recorder()
+        session = AgentSession(project, recorder)
+        try:
+            assert session.submit("Attached: plan.png", ["plan.png"])
+            await asyncio.wait_for(recorder.ended.wait(), 30)
+        finally:
+            await session.close()
+
+    asyncio.run(main())
+    (turn,) = calls(codex, "turn/start")
+    assert turn["input"] == [
+        {"type": "localImage", "path": str((project.uploads_dir / "plan.png").resolve())},
+        {"type": "text", "text": "Attached: plan.png"},
+    ]
+    assert project.chat()[0].images == ["plan.png"]
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_a_tools_image_goes_into_the_turn_where_every_model_sees_it(tmp_path, monkeypatch, taken):
+    backend = CodexBackend([], tmp_path, "thread-1")
+    backend.turn_id = "turn-1"
+    asked = []
+
+    async def request(method, params):
+        asked.append((method, params))
+        if not taken:
+            raise RpcError("no active turn")
+        return {}
+
+    monkeypatch.setattr(backend, "request", request)
+    url = "data:image/png;base64,AAA"
+    name = {"type": "inputText", "text": "plan.png"}
+    items = asyncio.run(
+        backend.shown(
+            [
+                {"type": "text", "text": "plan.png"},
+                {"type": "image", "data": "AAA", "mimeType": "image/png"},
+            ]
+        )
+    )
+
+    steer = {
+        "threadId": "thread-1",
+        "expectedTurnId": "turn-1",
+        "input": [{"type": "image", "url": url}],
+    }
+    assert asked == [("turn/steer", steer)]
+    if taken:
+        assert items[0] == name
+        assert [item["type"] for item in items] == ["inputText", "inputText"]
+    else:
+        assert items == [name, {"type": "inputImage", "imageUrl": url}]

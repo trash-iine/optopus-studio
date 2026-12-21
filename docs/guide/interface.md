@@ -33,7 +33,12 @@
   IME) input is being converted, Enter confirms the conversion and does not send.
 - **+**: attaches files: CSV, TSV, `.txt`, `.xlsx`, JSON (up to 20 MiB each), or a case `.zip`
   exported from a packaged app. Attached files show as chips above the box until you send; × removes
-  one.
+  one. You can also drop files anywhere on the chat.
+- **Images**: PNG, JPEG, GIF and WebP, attached the same way or pasted into the message box, up to
+  20 per message. The agent sees them with the message
+  ([ADR 0022](../adr/0022-show-the-agent-attached-images.md)); click one in the chat to open it
+  whole. A large image is scaled down before it is sent. When the chosen model does not read
+  images, a note says so and **Send** is off.
 - **Send / Stop**: while the agent works the button is **Stop**, which interrupts it. You cannot
   send another message until it has finished or stopped. During an improvement campaign Stop
   ends the campaign: the studio still checks what was adopted on the validation instances, and

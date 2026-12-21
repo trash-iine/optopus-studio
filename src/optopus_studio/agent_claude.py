@@ -11,9 +11,10 @@ is offered without a change here.
 
 from __future__ import annotations
 
+import base64
 import os
 import tempfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,7 @@ from optopus_studio.agent import (
     TurnResult,
     tool_activity,
 )
+from optopus_studio.images import image_type
 from optopus_studio.protocol import AssistantDelta, AssistantText, ModelChoice
 
 SERVER = "studio"
@@ -136,19 +138,48 @@ class ClaudeBackend:
         """Stops the turn in progress."""
         await self.client.interrupt()
 
-    async def turn(self, text: str) -> AsyncIterator[AgentEvent]:
+    async def turn(self, text: str, images: Sequence[Path] = ()) -> AsyncIterator[AgentEvent]:
         """Sends the user's message and streams the turn.
 
         Args:
             text: The user's message.
+            images: The images to show Claude with it.
 
         Yields:
             What the chat shows of the turn, ending with the turn's result.
         """
-        await self.client.query(text)
+        await self.client.query(user_message(text, images) if images else text)
         async for message in self.client.receive_response():
             for event in events(message):
                 yield event
+
+
+async def user_message(text: str, images: Sequence[Path]) -> AsyncIterator[dict[str, Any]]:
+    """The user's message with its images, in the form the SDK streams to Claude Code.
+
+    Args:
+        text: The message's text.
+        images: The images, which come before the text, as Claude reads them best.
+
+    Yields:
+        The one message.
+    """
+    content: list[dict[str, Any]] = [
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": image_type(path.name),
+                "data": base64.b64encode(path.read_bytes()).decode(),
+            },
+        }
+        for path in images
+    ]
+    yield {
+        "type": "user",
+        "message": {"role": "user", "content": [*content, {"type": "text", "text": text}]},
+        "parent_tool_use_id": None,
+    }
 
 
 def events(message: Any) -> list[AgentEvent]:

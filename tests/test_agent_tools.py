@@ -1,6 +1,7 @@
 """The agent's tools, called directly: no model is involved."""
 
 import asyncio
+import base64
 import json
 
 import pytest
@@ -269,6 +270,21 @@ def test_an_upload_is_imported_into_instance_json_under_a_key(home):
     assert isinstance(recorder.events[-1], FilesChanged)
     with pytest.raises(ProjectError, match="no upload"):
         call(tools.import_upload, name="missing.csv", key="x")
+
+
+def test_an_attached_image_is_shown_again_and_not_imported(home):
+    project = Project.create(home)
+    data = b"\x89PNG\r\n\x1a\n"
+    project.save_upload("plan.png", data)
+    tools = Tools(project, Recorder())
+    shown = call(tools.preview_upload, name="plan.png")
+    assert shown["content"] == [
+        {"type": "text", "text": "plan.png"},
+        {"type": "image", "data": base64.b64encode(data).decode(), "mimeType": "image/png"},
+    ]
+    result = call(tools.import_upload, name="plan.png", key="plan")
+    assert result["is_error"]
+    assert "preview_upload" in text(result)
 
 
 def test_read_file_cuts_a_large_file(home):

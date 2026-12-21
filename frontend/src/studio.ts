@@ -62,7 +62,7 @@ export const initialState: StudioState = {
 
 type Action =
   | { type: "connected"; connected: boolean }
-  | { type: "sent"; text: string }
+  | { type: "sent"; text: string; images: string[] }
   | { type: "event"; event: ServerEvent };
 
 export function reduce(state: StudioState, action: Action): StudioState {
@@ -72,7 +72,7 @@ export function reduce(state: StudioState, action: Action): StudioState {
       ...state,
       busy: true,
       error: null,
-      chat: [...state.chat, { role: "user", text: action.text }],
+      chat: [...state.chat, { role: "user", text: action.text, images: action.images }],
     };
   }
   const e = action.event;
@@ -104,18 +104,18 @@ export function reduce(state: StudioState, action: Action): StudioState {
     case "assistant_delta":
       return { ...state, streaming: state.streaming + e.text };
     case "assistant_text":
-      return { ...state, streaming: "", chat: [...state.chat, { role: "assistant", text: e.text }] };
+      return { ...state, streaming: "", chat: [...state.chat, { role: "assistant", text: e.text, images: [] }] };
     case "tool":
       return {
         ...state,
-        chat: [...state.chat, { role: "tool", text: `${e.name} ${e.summary}`.trim() }],
+        chat: [...state.chat, { role: "tool", text: `${e.name} ${e.summary}`.trim(), images: [] }],
       };
     case "studio_message":
       // A campaign's brief to the agent, or its end; its state shows in the Improve tab.
       return {
         ...state,
         streaming: "",
-        chat: [...state.chat, { role: "studio", text: e.text }],
+        chat: [...state.chat, { role: "studio", text: e.text, images: [] }],
         benchVersion: state.benchVersion + 1,
       };
     case "turn_end":
@@ -193,9 +193,9 @@ export function useStudio(projectId: string | null) {
   }, []);
 
   const say = useCallback(
-    (text: string) => {
-      dispatch({ type: "sent", text });
-      send({ type: "user_message", text });
+    (text: string, images: string[] = []) => {
+      dispatch({ type: "sent", text, images });
+      send({ type: "user_message", text, images });
     },
     [send],
   );

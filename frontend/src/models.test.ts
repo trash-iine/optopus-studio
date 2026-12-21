@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelChoice } from "./generated/models";
-import { effortsFor, pickModel } from "./models";
+import { effortsFor, pickModel, readsImages } from "./models";
 
 const model = (id: string, efforts: string[], is_default = false): ModelChoice => ({
   id,
@@ -9,6 +9,7 @@ const model = (id: string, efforts: string[], is_default = false): ModelChoice =
   efforts,
   default_effort: null,
   is_default,
+  images: true,
 });
 const models = [model("big", ["low", "high", "max"], true), model("small", ["low"]), model("old", [])];
 
@@ -19,6 +20,13 @@ describe("models", () => {
     expect(effortsFor(models, "old")).toEqual([]);
     expect(effortsFor(models, "gone")).toEqual([]);
     expect(effortsFor([model("a", ["low"])], null)).toEqual([]);
+  });
+
+  it("takes a model to read images unless the agent says it does not", () => {
+    const blind = { ...model("blind", []), images: false };
+    expect(readsImages([...models, blind], "blind")).toBe(false);
+    expect(readsImages([...models, blind], null)).toBe(true);
+    expect(readsImages([], "gone")).toBe(true);
   });
 
   it("keeps the effort across a change of model only where the new model takes it", () => {

@@ -2,6 +2,10 @@
 
 export type ClientEvent =
   UserMessage | SelectRevision | Interrupt | SelectAgent | SetWebSearch | SelectModel;
+/**
+ * The uploads, all of them images, to show the agent with the text.
+ */
+export type Images = string[];
 export type Text = string;
 export type Type = "user_message";
 export type Rev = number;
@@ -19,6 +23,7 @@ export type Type5 = "select_model";
  * A message the user sent to the agent.
  */
 export interface UserMessage {
+  images?: Images;
   text: Text;
   type?: Type;
 }

@@ -391,6 +391,9 @@ class ChatEntry(Strict):
         "an improvement campaign, or its end (docs/adr/0019)."
     )
     text: str
+    images: list[str] = Field(
+        [], description="The uploads the agent was shown with the text (docs/adr/0022)."
+    )
 
 
 # The agents a project's chat can run on (docs/adr/0012).
@@ -423,6 +426,7 @@ class ModelChoice(Strict):
     is_default: bool = Field(
         False, description="Whether the agent runs on this model unless told otherwise."
     )
+    images: bool = Field(True, description="Whether the model reads images.")
 
 
 class ModelList(Strict):
@@ -630,6 +634,9 @@ class UserMessage(Strict):
 
     type: Literal["user_message"] = "user_message"
     text: str = Field(min_length=1)
+    images: list[str] = Field(
+        [], description="The uploads, all of them images, to show the agent with the text."
+    )
 
 
 class SelectRevision(Strict):

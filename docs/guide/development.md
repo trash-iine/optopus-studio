@@ -60,6 +60,7 @@ replaces the Python worker without touching the GUI
 | `agent_claude.py`, `agent_codex.py` | the agent's session on Claude (Agent SDK) or Codex (app-server JSON-RPC) |
 | `projects.py` | projects, revisions and uploads on disk |
 | `tables.py` | reading uploaded CSV, TSV, Excel and JSON |
+| `images.py` | which attached images the agents can be shown |
 | `solving.py` | turns a model's files into a solve, for both the agent and apps |
 | `runner.py`, `worker.py`, `viewer.py` | start the solver and view processes; what runs inside them |
 | `rust.py`, `verify.py` | build a project's Rust port; check it against the Python model |
@@ -89,7 +90,8 @@ replaces the Python worker without touching the GUI
   `app.py`: an app's image has no Agent SDK
   ([ADR 0010](../adr/0010-deliver-an-app-as-a-docker-image.md); `tests/test_image.py` checks it).
 - Uploaded data reaches a model only through `instance.json`; `model.py` never reads `uploads/`
-  ([ADR 0004](../adr/0004-import-uploads-into-the-instance.md)).
+  ([ADR 0004](../adr/0004-import-uploads-into-the-instance.md)). An image the agent reads itself,
+  and writes down there ([ADR 0022](../adr/0022-show-the-agent-attached-images.md)).
 - A change to the worker protocol touches `protocol.py`, `worker.py` and `workers/rust/src`
   together.
 - Colors in the frontend come from `src/theme.ts`.
@@ -175,3 +177,4 @@ Read the ADR before changing a boundary it describes:
 | [0012](../adr/0012-run-the-agent-on-claude-code-or-codex.md) | the agent runs on Claude Code or Codex, chosen per project |
 | [0013](../adr/0013-improve-against-a-benchmark-of-instances.md) | a change of the algorithm is judged on a benchmark of instances |
 | [0014](../adr/0014-tune-settings-by-racing.md) | a heuristic's settings are tuned by racing them on the benchmark |
+| [0022](../adr/0022-show-the-agent-attached-images.md) | the agent is shown the images a user attaches |
