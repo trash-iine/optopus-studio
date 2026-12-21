@@ -9,7 +9,8 @@ Optimization is the point: the canvas exists to make a result clear (routes on a
 a Gantt chart, the convergence of every run).
 
 - **Your data**: attach CSV, TSV, Excel or JSON files in the chat (the + button). The agent previews
-  them and imports the rows into the project, then models on them.
+  them and imports the rows into the project, then models on them. It also reads images, such as
+  a photo of a schedule or a pasted screenshot (`docs/adr/0022`).
 - **Comparing heuristics**: a solve can run several heuristics with the same seeds; the canvas
   overlays their convergence and the Runs tab tabulates best, mean and worst per heuristic.
 - **Comparing revisions**: the Compare tab puts two revisions side by side, with the change in the

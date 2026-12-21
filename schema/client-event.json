@@ -125,6 +125,15 @@
       "additionalProperties": false,
       "description": "A message the user sent to the agent.",
       "properties": {
+        "images": {
+          "default": [],
+          "description": "The uploads, all of them images, to show the agent with the text.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Images",
+          "type": "array"
+        },
         "text": {
           "minLength": 1,
           "title": "Text",

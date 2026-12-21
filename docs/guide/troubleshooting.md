@@ -138,11 +138,16 @@ under `~/.optopus-studio/rust/`; deleting that folder forces a clean build.
 
 The message under the box says why:
 
-- `… expected one of ('.csv', '.tsv', '.txt', '.xlsx', '.json')`: other formats, including the
-  old `.xls`, are not read. Save the sheet as `.xlsx` or CSV.
+- `… expected one of ('.csv', '.tsv', '.txt', '.xlsx', '.json', '.png', …)`: other formats,
+  including the old `.xls`, are not read. Save the sheet as `.xlsx` or CSV, and an image, such as a
+  HEIC photo, as PNG or JPEG.
 - `… is larger than 20 MiB`: split the file, or drop columns the model does not need.
 - `invalid file name …`: rename it to letters, digits, spaces, `.`, `-` and `_`, not starting with
   a dot.
+- `… is not a PNG, JPEG, GIF or WebP image`, or `… holds an image/… image; rename it to match`: the
+  file is not what its name says. Save it again, or correct the suffix.
+- `This model does not read images`: choose another model in the **Model** menu, or remove the
+  image.
 
 ### Import says "not a zip file" or "not an exported studio project"
 

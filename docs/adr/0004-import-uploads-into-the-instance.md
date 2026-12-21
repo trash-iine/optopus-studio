@@ -1,6 +1,6 @@
 # 0004. Import uploaded files into instance.json
 
-- Status: Accepted
+- Status: Accepted; amended by 0022 (images, which the agent reads itself)
 - Date: 2026-10-14
 
 ## Context

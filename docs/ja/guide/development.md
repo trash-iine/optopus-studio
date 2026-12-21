@@ -61,6 +61,7 @@ browser (React)  <-- WebSocket: ServerEvent / ClientEvent -->  backend (FastAPI,
 | `agent_claude.py`、`agent_codex.py` | Claude(Agent SDK)または Codex(app-server の JSON-RPC)でのエージェントのセッション |
 | `projects.py` | ディスク上のプロジェクト、リビジョン、アップロード |
 | `tables.py` | アップロードされた CSV、TSV、Excel、JSON の読み込み |
+| `images.py` | 添付された画像のうち、エージェントに見せられるもの |
 | `solving.py` | モデルのファイルを求解に変える。エージェントとアプリの両方が使う |
 | `runner.py`、`worker.py`、`viewer.py` | ソルバーとビューのプロセスを起動する側と、その中で動くもの |
 | `rust.py`、`verify.py` | プロジェクトの Rust 移植をビルドする。Python のモデルと照合する |
@@ -90,7 +91,8 @@ browser (React)  <-- WebSocket: ServerEvent / ClientEvent -->  backend (FastAPI,
   を import しない。アプリのイメージには Agent SDK が無い
   ([ADR 0010](../../adr/0010-deliver-an-app-as-a-docker-image.md)。`tests/test_image.py` が確認する)。
 - アップロードされたデータがモデルに届くのは `instance.json` 経由だけ。`model.py` は `uploads/` を
-  読まない([ADR 0004](../../adr/0004-import-uploads-into-the-instance.md))。
+  読まない([ADR 0004](../../adr/0004-import-uploads-into-the-instance.md))。画像はエージェントが
+  自分で読み、値をそこに書く([ADR 0022](../../adr/0022-show-the-agent-attached-images.md))。
 - ワーカーのプロトコルを変えるときは、`protocol.py`、`worker.py`、`workers/rust/src` を一緒に変える。
 - フロントエンドの色は `src/theme.ts` から取る。
 - `src/` と `examples/` のモジュール、クラス、関数には Google style の docstring を書き、該当する
@@ -175,3 +177,5 @@ ADR が述べている境界を変える前に、その ADR を読んでくだ�
 | [0012](../../adr/0012-run-the-agent-on-claude-code-or-codex.md) | エージェントは Claude Code か Codex で動かし、プロジェクトごとに選ぶ |
 | [0013](../../adr/0013-improve-against-a-benchmark-of-instances.md) | アルゴリズムの変更はインスタンスのベンチマークで判定する |
 | [0014](../../adr/0014-tune-settings-by-racing.md) | ヒューリスティックの設定はベンチマーク上のレースで調整する |
+| [0022](../../adr/0022-show-the-agent-attached-images.md) | 添付された画像をエージェントに見せる |
+| [0023](../../adr/0023-how-the-agent-reaches-other-models.md) | モデルへの別の接続方式をいつ足すか(提案) |

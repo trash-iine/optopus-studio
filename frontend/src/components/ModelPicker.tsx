@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import type { ModelList } from "../generated/models";
-import { effortsFor, fetchModels, modelOf, pickModel } from "../models";
+import { effortsFor, modelOf, pickModel } from "../models";
 
 interface Props {
-  agent: string;
+  /** The models the agent lists; null until it has. */
+  list: ModelList | null;
   model: string | null;
   effort: string | null;
   disabled: boolean;
@@ -11,19 +11,7 @@ interface Props {
 }
 
 /** The model and the effort the agent runs on, from the list the agent gives. */
-export function ModelPicker({ agent, model, effort, disabled, onSelect }: Props) {
-  const [list, setList] = useState<ModelList | null>(null);
-  useEffect(() => {
-    let current = true;
-    setList(null);
-    fetchModels(agent)
-      .then((l) => current && setList(l))
-      .catch((e: Error) => current && setList({ models: [], error: e.message }));
-    return () => {
-      current = false;
-    };
-  }, [agent]);
-
+export function ModelPicker({ list, model, effort, disabled, onSelect }: Props) {
   if (list == null) return <span className="muted">Model …</span>;
   if (list.error || list.models.length === 0) {
     return (

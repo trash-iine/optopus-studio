@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Canvas } from "./components/Canvas";
 import { Chat } from "./components/Chat";
 import type { ProjectInfo } from "./generated/projects";
+import { isImage, shrink } from "./images";
 import { useStudio } from "./studio";
 import { type ThemePreference, useTheme } from "./theme";
 
@@ -12,6 +13,7 @@ async function createProject(): Promise<string> {
 
 /** Attaches a file, or a case an app exported (a .zip), and returns the name the agent sees. */
 async function upload(project: string, file: File): Promise<string> {
+  if (isImage(file.name)) file = await shrink(file);
   const isCase = file.name.toLowerCase().endsWith(".zip");
   const url = isCase
     ? `/api/projects/${project}/cases`
@@ -137,6 +139,7 @@ export function App() {
       </header>
       <div className="workspace">
         <Chat
+          project={projectId}
           chat={state.chat}
           streaming={state.streaming}
           busy={state.busy}

@@ -32,6 +32,10 @@ export type Reason = string | null;
 export type Agents = AgentChoice[];
 export type Busy = boolean;
 /**
+ * The uploads the agent was shown with the text (docs/adr/0022).
+ */
+export type Images = string[];
+/**
  * 'studio' is the studio's own message to the agent: the brief of a round of an improvement campaign, or its end (docs/adr/0019).
  */
 export type Role = "user" | "assistant" | "tool" | "studio";
@@ -283,6 +287,7 @@ export interface AgentChoice {
  * One entry of the conversation as the GUI shows it.
  */
 export interface ChatEntry {
+  images: Images;
   role: Role;
   text: Text;
 }

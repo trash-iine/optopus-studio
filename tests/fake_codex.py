@@ -19,8 +19,8 @@ def log(entry):
         f.write(json.dumps(entry) + "\n")
 
 
-def model(name, efforts, default=False, hidden=False):
-    return {
+def model(name, efforts, default=False, hidden=False, modalities=None):
+    entry = {
         "id": name,
         "model": name,
         "displayName": name.upper(),
@@ -32,13 +32,17 @@ def model(name, efforts, default=False, hidden=False):
         ],
         "defaultReasoningEffort": efforts[0],
     }
+    return entry if modalities is None else {**entry, "inputModalities": modalities}
 
 
 # Two pages, so the studio follows nextCursor, and a hidden model it must leave out.
 MODEL_PAGES = {
     "first": {"data": [model("gpt-big", ["low", "high"], default=True)], "nextCursor": "2"},
     "2": {
-        "data": [model("gpt-small", ["low"]), model("gpt-secret", ["low"], hidden=True)],
+        "data": [
+            model("gpt-small", ["low"], modalities=["text"]),
+            model("gpt-secret", ["low"], hidden=True),
+        ],
         "nextCursor": None,
     },
 }

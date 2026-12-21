@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import unicodedata
 import uuid
 import zipfile
 from datetime import UTC, datetime
@@ -36,6 +37,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from optopus_studio.images import IMAGE_TYPES, image_problem, image_type
 from optopus_studio.protocol import (
     BENCH_NAME,
     AppSpec,
@@ -487,6 +489,8 @@ class Project:
     def save_upload(self, name: str, data: bytes) -> str:
         """Keeps a file the user attached.
 
+        A table replaces an earlier one of its name. An image does not (``_save_image``).
+
         Args:
             name: The file's name; only its last part is used.
             data: The file's content.
@@ -500,15 +504,49 @@ class Project:
         from optopus_studio.tables import UPLOAD_SUFFIXES
 
         name = Path(name).name
+        if image_type(name):
+            return self._save_image(name, data)
         if not UPLOAD_NAME.match(name) or name.startswith("."):
             raise ProjectError(f"invalid file name {name!r}")
         if Path(name).suffix.lower() not in UPLOAD_SUFFIXES:
-            raise ProjectError(f"{name}: expected one of {UPLOAD_SUFFIXES}")
+            raise ProjectError(f"{name}: expected one of {(*UPLOAD_SUFFIXES, *IMAGE_TYPES)}")
         if len(data) > MAX_UPLOAD_BYTES:
             raise ProjectError(f"{name} is larger than {MAX_UPLOAD_BYTES // 2**20} MiB")
         self.uploads_dir.mkdir(exist_ok=True)
         (self.uploads_dir / name).write_bytes(data)
         return name
+
+    def _save_image(self, name: str, data: bytes) -> str:
+        """Keeps an image under a name of its own, so the chat keeps showing the earlier ones.
+
+        Every image pasted into a browser is called ``image.png``. A name is made to fit rather
+        than refused, since macOS puts a narrow no-break space into its screenshots' names.
+
+        Args:
+            name: The file's name.
+            data: The file's content.
+
+        Returns:
+            The name the image is kept under: an earlier one when it is the same image.
+
+        Raises:
+            ProjectError: It is not an image the agents read, or too large.
+        """
+        if problem := image_problem(name, data):
+            raise ProjectError(problem)
+        path = Path(re.sub(r"[^\w.\- ]", "-", unicodedata.normalize("NFC", name)))
+        stem = path.stem.lstrip(".")[:80] or "image"
+        # Compared without case, as the file systems of macOS and Windows do.
+        taken = {upload.lower(): upload for upload in self.uploads()}
+        candidate, number = f"{stem}{path.suffix}", 1
+        while kept := taken.get(candidate.lower()):
+            if (self.uploads_dir / kept).read_bytes() == data:
+                return kept
+            number += 1
+            candidate = f"{stem}-{number}{path.suffix}"
+        self.uploads_dir.mkdir(exist_ok=True)
+        (self.uploads_dir / candidate).write_bytes(data)
+        return candidate
 
     def uploads(self) -> list[str]:
         """The files the user attached.
@@ -536,16 +574,35 @@ class Project:
             raise ProjectError(f"no upload {name!r}; the uploads are {self.uploads()}")
         return self.uploads_dir / name
 
+    def image_path(self, name: str) -> Path:
+        """Where an attached image is kept.
+
+        Args:
+            name: The image's name.
+
+        Returns:
+            The image's path.
+
+        Raises:
+            ProjectError: No image of that name was attached.
+        """
+        if image_type(name) is None:
+            raise ProjectError(f"{name!r} is not an image")
+        return self.upload_path(name)
+
     # --- chat ----------------------------------------------------------------------------------
 
     def append_chat(self, entry: ChatEntry) -> None:
         """Adds an entry to the conversation the GUI shows.
 
+        What an entry leaves at its default is left out, so a studio from before images still
+        imports a project without any.
+
         Args:
             entry: The entry.
         """
         with (self.root / "chat.jsonl").open("a") as f:
-            f.write(entry.model_dump_json() + "\n")
+            f.write(entry.model_dump_json(exclude_defaults=True) + "\n")
 
     def chat(self) -> list[ChatEntry]:
         """The conversation as the GUI shows it.
@@ -661,6 +718,8 @@ def _check_member(name: str, content: bytes) -> None:
     if not match or (upload and (not UPLOAD_NAME.match(upload) or upload.startswith("."))):
         raise ProjectError(f"the archive holds a file a project does not: {name!r}")
     if upload:
+        if image_type(upload) and (problem := image_problem(upload, content)):
+            raise ProjectError(f"the archive holds an image the studio cannot use: {problem}")
         return
     if match["case"]:
         # apps imports this module, so import it here.

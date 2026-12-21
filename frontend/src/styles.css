@@ -225,6 +225,11 @@ tr.best td { font-weight: 600; }
   background: var(--plane);
 }
 .chip button { background: transparent; color: var(--muted); padding: 0 4px; }
+.chat.dropping { outline: 2px dashed var(--muted); outline-offset: -6px; }
+.thumbnail { display: block; border-radius: 6px; border: 1px solid var(--border); object-fit: cover; }
+.thumbnails { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.thumbnails .thumbnail { max-width: 180px; max-height: 140px; }
+.chip .thumbnail { width: 28px; height: 28px; margin: 2px 0; }
 .composer .attach { padding: 6px 10px; font-weight: 600; }
 .muted { color: var(--muted); }
 

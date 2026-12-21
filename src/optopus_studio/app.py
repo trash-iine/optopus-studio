@@ -10,6 +10,7 @@ GET  /api/projects/{id}/bench            the benchmark, its evaluations and tuni
 GET  /api/mode                           {"mode": "studio"}; an app server says "app"
 GET  /api/agents/{agent}/models          the models and efforts an agent lists (ModelList)
 POST /api/projects/{id}/uploads?name=    attach a file; the body is its content
+GET  /api/projects/{id}/uploads/{name}   an attached image, for the chat to show (docs/adr/0022)
 POST /api/projects/{id}/cases            attach a case an app exported; the body is its zip
 WS   /api/projects/{id}/ws               ServerEvent out, ClientEvent in
 /                                        the built frontend (frontend.py), when present
@@ -22,11 +23,13 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from optopus_studio import apps, bench, campaign, diagnosis
 from optopus_studio.agent import AgentError, AgentSession, agent_choices, list_models
 from optopus_studio.frontend import mount_frontend
+from optopus_studio.images import image_type
 from optopus_studio.projects import Project, ProjectError
 from optopus_studio.protocol import (
     AgentName,
@@ -354,6 +357,30 @@ async def upload(project_id: str, name: str, request: Request) -> dict[str, str]
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.get("/api/projects/{project_id}/uploads/{name}")
+def get_image(project_id: str, name: str) -> FileResponse:
+    """An image attached to a project; the other uploads are not served.
+
+    Args:
+        project_id: The project's id.
+        name: The image's name.
+
+    Returns:
+        The image.
+
+    Raises:
+        HTTPException: There is no such project or image.
+    """
+    project = open_project(project_id)
+    try:
+        path = project.image_path(name)
+    except ProjectError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(
+        path, media_type=image_type(name), headers={"X-Content-Type-Options": "nosniff"}
+    )
+
+
 @app.post("/api/projects/{project_id}/cases")
 async def attach_case(project_id: str, request: Request) -> dict[str, str]:
     """Attaches a case an app exported; the request's body is its zip.
@@ -400,10 +427,15 @@ async def project_socket(socket: WebSocket, project_id: str) -> None:
                 continue
             match event:
                 case UserMessage():
-                    if not hub.session.submit(event.text):
-                        await socket.send_text(
-                            TurnEnd(error="the agent is still working").model_dump_json()
-                        )
+                    try:
+                        taken = hub.session.submit(event.text, event.images)
+                    except ProjectError as exc:
+                        await socket.send_text(TurnEnd(error=str(exc)).model_dump_json())
+                    else:
+                        if not taken:
+                            await socket.send_text(
+                                TurnEnd(error="the agent is still working").model_dump_json()
+                            )
                 case SelectRevision():
                     try:
                         await socket.send_text(hub.snapshot(event.rev).model_dump_json())

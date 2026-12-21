@@ -4,6 +4,7 @@ import zipfile
 
 import pytest
 
+from optopus_studio.images import MAX_IMAGE_BYTES
 from optopus_studio.projects import ARCHIVE_MANIFEST, Project, ProjectError
 from optopus_studio.protocol import ChatEntry, KpiView, RunSummary, ViewSpec
 from tests.conftest import example_project, one
@@ -190,6 +191,7 @@ MANIFEST = {ARCHIVE_MANIFEST: json.dumps({"format": 1, "project": "0123456789ab"
         ({**MANIFEST, "revs/0/model.py": "x"}, "does not"),
         ({**MANIFEST, "uploads/.hidden.csv": "x"}, "does not"),
         ({**MANIFEST, "uploads/a/b.csv": "x"}, "does not"),
+        ({**MANIFEST, "uploads/a.png": "x"}, "cannot use"),
         ({**MANIFEST, "work/instance.json": "{not json"}, "broken"),
         ({**MANIFEST, "chat.jsonl": '{"role": "robot", "text": ""}'}, "broken"),
         ({**MANIFEST, "revs/1/result.json": '{"rev": "one"}'}, "broken"),
@@ -219,3 +221,85 @@ def test_restore_makes_the_work_files_a_revision_again(home):
     assert project.files() == {**files, "generate.py": generator}
     with pytest.raises(ProjectError, match="no revision 9"):
         project.restore(9)
+
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("a.png", PNG),
+        ("a.JPG", b"\xff\xd8\xff\xe0"),
+        ("a.gif", b"GIF89a"),
+        ("a.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 "),
+    ],
+)
+def test_an_image_is_kept_as_an_upload(home, name, data):
+    project = Project.create(home)
+    assert project.save_upload(name, data) == name
+    assert project.image_path(name).read_bytes() == data
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "message"),
+    [
+        ("a.png", b"hello", "not a PNG"),
+        ("a.jpg", PNG, "holds an image/png"),
+        ("a.png", PNG + b"x" * MAX_IMAGE_BYTES, "larger than 3.5 MiB"),
+        ("a.svg", b"<svg/>", "expected one of"),
+    ],
+)
+def test_an_image_the_agents_cannot_read_is_refused(home, name, data, message):
+    project = Project.create(home)
+    with pytest.raises(ProjectError, match=message):
+        project.save_upload(name, data)
+    assert project.uploads() == []
+
+
+def test_an_image_never_replaces_another_of_its_name(home):
+    project = Project.create(home)
+    assert project.save_upload("image.png", PNG + b"1") == "image.png"
+    assert project.save_upload("image.png", PNG + b"2") == "image-2.png"
+    assert project.save_upload("Image.png", PNG + b"3") == "Image-3.png"
+    # The same image again is the one already kept.
+    assert project.save_upload("IMAGE.png", PNG + b"2") == "image-2.png"
+    assert (project.uploads_dir / "image.png").read_bytes() == PNG + b"1"
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        # macOS: a narrow no-break space before AM, and a decomposed kana.
+        ("Screenshot 2026-10-31 at 6.09.19\u202fAM.png", "Screenshot 2026-10-31 at 6.09.19-AM.png"),
+        ("\u30c6\u3099\u30fc\u30bf.png", "\u30c7\u30fc\u30bf.png"),
+        ("a (1).png", "a -1-.png"),
+        ("..\u3000.png", "-.png"),
+        ("x" * 200 + ".png", "x" * 80 + ".png"),
+    ],
+)
+def test_an_images_name_is_made_to_fit(home, name, kept):
+    project = Project.create(home)
+    assert project.save_upload(name, PNG) == kept
+    assert project.image_path(kept).is_file()
+
+
+def test_only_an_image_is_opened_as_one(home):
+    project = Project.create(home)
+    project.save_upload("items.csv", b"a\n1\n")
+    with pytest.raises(ProjectError, match="not an image"):
+        project.image_path("items.csv")
+    with pytest.raises(ProjectError, match="no upload"):
+        project.image_path("gone.png")
+
+
+def test_a_project_with_images_is_shared_and_one_without_is_written_as_before(home, tmp_path):
+    project = Project.create(home)
+    project.append_chat(ChatEntry(role="user", text="hi"))
+    assert (project.root / "chat.jsonl").read_text() == '{"role":"user","text":"hi"}\n'
+    name = project.save_upload("image.png", PNG)
+    project.append_chat(ChatEntry(role="user", text="Attached: image.png", images=[name]))
+
+    copy = Project.import_archive(project.export(), tmp_path / "elsewhere")
+    assert copy.chat() == project.chat()
+    assert copy.image_path(name).read_bytes() == PNG

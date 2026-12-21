@@ -89,6 +89,11 @@ imports the rows into the project's `instance.json`. From then on the data is pa
 revision, so an old revision still solves the same way after the file changes
 ([ADR 0004](../adr/0004-import-uploads-into-the-instance.md)).
 
+You can also show the agent an image: a photo of a schedule, a sketch, a screenshot. Attach it the
+same way, or paste it into the message box. The agent writes what it reads into `instance.json`
+and lists the values in its reply. Check them, since a model can misread a digit; for more than a
+few dozen numbers, a file is safer.
+
 ## 8. When a Python model is slow
 
 When the problem has no built-in form in optopus, the agent writes it in Python. Then the Result

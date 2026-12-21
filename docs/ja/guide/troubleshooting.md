@@ -146,11 +146,15 @@ Codex の app-server が終了しました。メッセージの続きは、そ�
 
 欄の下に理由が出ます。
 
-- `… expected one of ('.csv', '.tsv', '.txt', '.xlsx', '.json')`: それ以外の形式(古い `.xls` を
-  含む)は読めません。`.xlsx` か CSV で保存し直してください。
+- `… expected one of ('.csv', '.tsv', '.txt', '.xlsx', '.json', '.png', …)`: それ以外の形式(古い
+  `.xls` を含む)は読めません。表は `.xlsx` か CSV で、HEIC の写真などの画像は PNG か JPEG で保存し
+  直してください。
 - `… is larger than 20 MiB`: ファイルを分けるか、モデルに要らない列を落としてください。
 - `invalid file name …`: 英字、数字、空白、`.`、`-`、`_` だけの、ドットで始まらない名前に変えて
   ください。
+- `… is not a PNG, JPEG, GIF or WebP image` や `… holds an image/… image; rename it to match`:
+  ファイルの中身が名前と合っていません。保存し直すか、拡張子を直してください。
+- `This model does not read images`: **Model** メニューで別のモデルを選ぶか、画像を外してください。
 
 ### Import で "not a zip file" や "not an exported studio project" と出る
 

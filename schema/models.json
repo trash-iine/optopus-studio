@@ -42,6 +42,12 @@
           "title": "Id",
           "type": "string"
         },
+        "images": {
+          "default": true,
+          "description": "Whether the model reads images.",
+          "title": "Images",
+          "type": "boolean"
+        },
         "is_default": {
           "default": false,
           "description": "Whether the agent runs on this model unless told otherwise.",
@@ -60,7 +66,8 @@
         "description",
         "efforts",
         "default_effort",
-        "is_default"
+        "is_default",
+        "images"
       ],
       "title": "ModelChoice",
       "type": "object"

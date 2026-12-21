@@ -51,8 +51,9 @@ const event = (state: StudioState, e: Parameters<typeof reduce>[1]) => reduce(st
 
 describe("reduce", () => {
   it("streams assistant text and replaces it with the final message", () => {
-    let state = event(initialState, { type: "sent", text: "hi" });
+    let state = event(initialState, { type: "sent", text: "hi", images: ["a.png"] });
     expect(state.busy).toBe(true);
+    expect(state.chat).toEqual([{ role: "user", text: "hi", images: ["a.png"] }]);
     state = event(state, { type: "event", event: { type: "assistant_delta", text: "Hel" } });
     state = event(state, { type: "event", event: { type: "assistant_delta", text: "lo" } });
     expect(state.streaming).toBe("Hello");
