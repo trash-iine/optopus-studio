@@ -178,3 +178,4 @@ Read the ADR before changing a boundary it describes:
 | [0013](../adr/0013-improve-against-a-benchmark-of-instances.md) | a change of the algorithm is judged on a benchmark of instances |
 | [0014](../adr/0014-tune-settings-by-racing.md) | a heuristic's settings are tuned by racing them on the benchmark |
 | [0022](../adr/0022-show-the-agent-attached-images.md) | the agent is shown the images a user attaches |
+| [0023](../adr/0023-how-the-agent-reaches-other-models.md) | when to add another way to reach a model (proposed) |

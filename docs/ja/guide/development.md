@@ -178,3 +178,4 @@ ADR が述べている境界を変える前に、その ADR を読んでくだ�
 | [0013](../../adr/0013-improve-against-a-benchmark-of-instances.md) | アルゴリズムの変更はインスタンスのベンチマークで判定する |
 | [0014](../../adr/0014-tune-settings-by-racing.md) | ヒューリスティックの設定はベンチマーク上のレースで調整する |
 | [0022](../../adr/0022-show-the-agent-attached-images.md) | 添付された画像をエージェントに見せる |
+| [0023](../../adr/0023-how-the-agent-reaches-other-models.md) | モデルへの別の接続方式をいつ足すか(提案) |

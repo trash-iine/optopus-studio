@@ -28,3 +28,4 @@ from it. Read the one that describes a boundary before changing that boundary.
 | [0020](0020-diagnose-the-search-for-the-next-hypothesis.md) | Diagnose the search, as evidence for the next hypothesis |
 | [0021](0021-build-compositions-from-a-grammar-of-leaves.md) | Build compositions from a grammar of leaves, and race them |
 | [0022](0022-show-the-agent-attached-images.md) | Show the agent the images a user attaches |
+| [0023](0023-how-the-agent-reaches-other-models.md) | Keep driving Claude Code and Codex, and when to add another way (proposed) |

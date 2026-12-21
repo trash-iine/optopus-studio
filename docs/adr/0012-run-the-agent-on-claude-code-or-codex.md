@@ -2,6 +2,7 @@
 
 - Status: Accepted; amended by 0016 (Codex's web search, when a project allows it) and 0017 (the
   model and effort, chosen per project from the agent's own list)
+- See also: 0023 (proposed), on when to add another way to reach a model
 - Date: 2026-10-20
 
 ## Context
