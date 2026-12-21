@@ -10,6 +10,6 @@ publish = false
 [dependencies]
 # The core the optopus-py commit in ../../pyproject.toml vendors (its vendor/optopus), so a Rust
 # worker runs the same search as the Python one it replaces. Move both together (docs/adr/0008).
-optopus = { git = "https://github.com/trash-iine/optopus", rev = "7b2690ddd13f8159ea147d7fa07336c70170bf57" }
+optopus = { git = "https://github.com/trash-iine/optopus", rev = "76f181ba3785d8b3dd6b2f6e005184138c5642a0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

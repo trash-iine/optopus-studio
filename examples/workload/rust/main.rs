@@ -88,6 +88,8 @@ impl Evaluate for Move {
     }
 }
 
+rank_by_objective!(Assignment, Move);
+
 impl MoveToNeighbor<Workload> for Move {
     fn apply_to_solution(&self, problem: &Workload, s: &mut Assignment) -> Result<(), OptError> {
         let hours = problem.hours[self.task];
