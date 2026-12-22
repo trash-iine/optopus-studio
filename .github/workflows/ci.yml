@@ -29,31 +29,7 @@ jobs:
       - name: Ruff format
         run: uv run --no-sync ruff format --check .
 
-  # TEMPORARY, to find which test of test_projects.py stops the runner: one job per test. Reverted once found.
-  python-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        test: [test_a_project_is_found_again_by_its_id, test_an_unknown_or_unsafe_id_is_rejected, test_only_project_files_with_valid_json_are_written, test_a_snapshot_needs_every_file, test_revisions_freeze_the_files_with_their_result, test_a_revision_that_changes_only_what_is_shown_is_compared_past_its_twins, test_the_chat_is_kept_in_order, test_uploads_need_a_plain_name_a_table_suffix_and_a_sane_size, test_an_upload_is_found_by_name, test_a_result_older_than_its_heuristics_takes_them_from_solve_json, test_a_project_is_titled_by_what_the_user_asked_first, test_an_exported_project_is_imported_as_a_new_one, test_an_archive_that_is_not_a_project_is_refused, test_a_file_that_is_not_a_zip_is_refused, test_restore_makes_the_work_files_a_revision_again, test_an_image_is_kept_as_an_upload, test_an_image_the_agents_cannot_read_is_refused, test_an_image_never_replaces_another_of_its_name, test_an_images_name_is_made_to_fit, test_only_an_image_is_opened_as_one, test_a_project_with_images_is_shared_and_one_without_is_written_as_before]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: workers/rust
-      - uses: astral-sh/setup-uv@v10.3.0
-        with:
-          enable-cache: true
-          python-version: "3.12"
-      - run: uv sync --locked
-      - name: Tests
-        timeout-minutes: 12
-        run: uv run --no-sync pytest -v --durations=10 "tests/test_projects.py::${{ matrix.test }}"
-
   python:
-    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
