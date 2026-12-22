@@ -5,6 +5,9 @@ The port is one file; the studio wraps it in a crate that depends on ``workers/r
 everything that went into it. A revision's port is therefore built once, and switching back to
 an earlier revision costs nothing. All builds share one target directory, so optopus itself is
 compiled only the first time.
+
+A port can also be built for another platform (``Target``), for an app's bundle (docs/adr/0024):
+for macOS with cargo itself, for Windows and Linux with cargo-zigbuild, which uv runs.
 """
 
 from __future__ import annotations
@@ -13,6 +16,8 @@ import asyncio
 import hashlib
 import os
 import shutil
+import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,6 +46,22 @@ incremental = true
 """
 
 _lock = asyncio.Lock()
+
+
+@dataclass(frozen=True)
+class Target:
+    """A platform to build a port for, other than the one the studio runs on.
+
+    Attributes:
+        triple: rustc's name of the platform, as ``rustup target add`` takes it.
+        windows: Whether its binaries end in ``.exe``.
+        zig: cargo-zigbuild's name of the platform when cargo alone cannot link for it, with a
+            glibc version for Linux; None to build with cargo.
+    """
+
+    triple: str
+    windows: bool = False
+    zig: str | None = None
 
 
 @dataclass
@@ -103,36 +124,114 @@ def _fingerprint(main_rs: str) -> str:
     return digest.hexdigest()[:16]
 
 
-def cached_binary(main_rs: str) -> Path | None:
+def binary_name(main_rs: str, target: Target | None = None) -> str:
+    """The file name a port's binary is kept under: its hash, with ``.exe`` for Windows.
+
+    Args:
+        main_rs: The port's source.
+        target: The platform it is built for; the one the studio runs on when None.
+
+    Returns:
+        The file name.
+    """
+    windows = target.windows if target else sys.platform == "win32"
+    return _fingerprint(main_rs) + (".exe" if windows else "")
+
+
+def _binary_path(main_rs: str, target: Target | None) -> Path:
+    """Where a port's binary is kept: ``bin/``, or ``bin/<triple>/`` for another platform.
+
+    Args:
+        main_rs: The port's source.
+        target: The platform it is built for; the one the studio runs on when None.
+
+    Returns:
+        The binary's path, whether or not it has been built.
+    """
+    folder = rust_dir() / "bin"
+    if target is not None:
+        folder = folder / target.triple
+    return folder / binary_name(main_rs, target)
+
+
+def cached_binary(main_rs: str, target: Target | None = None) -> Path | None:
     """The binary an identical port was built into before, if there is one.
 
     Args:
         main_rs: The port's source.
+        target: The platform it is built for; the one the studio runs on when None.
 
     Returns:
         The binary's path, or None when this port has not been built.
     """
-    binary = rust_dir() / "bin" / _fingerprint(main_rs)
+    binary = _binary_path(main_rs, target)
     return binary if binary.is_file() else None
 
 
-async def build(main_rs: str) -> Build:
+def _cross_problem(target: Target) -> str | None:
+    """Why a port cannot be built for another platform here, if it cannot.
+
+    Args:
+        target: The platform.
+
+    Returns:
+        What is missing, or None when the build can start.
+    """
+    rustup = shutil.which("rustup")
+    if rustup is None:
+        return f"building for {target.triple} needs rustup; see https://rustup.rs"
+    installed = subprocess.run(
+        [rustup, "target", "list", "--installed"], capture_output=True, text=True
+    )
+    if target.triple not in installed.stdout.split():
+        triple = target.triple
+        return f"the Rust target {triple} is not installed: rustup target add {triple}"
+    if target.zig and shutil.which("uv") is None:
+        return f"building for {target.triple} runs cargo-zigbuild through uv, which is not found"
+    return None
+
+
+def _cargo_command(target: Target | None) -> list[str]:
+    """The command that builds the crate in the current directory, for a platform.
+
+    Args:
+        target: The platform; the one the studio runs on when None.
+
+    Returns:
+        The command's arguments.
+    """
+    flags = ["--release", "--quiet", "--message-format=short"]
+    if target is None:
+        return ["cargo", "build", *flags]
+    if target.zig is None:
+        return ["cargo", "build", *flags, "--target", target.triple]
+    uvx = ["uv", "tool", "run", "--from", "cargo-zigbuild", "cargo-zigbuild"]
+    return [*uvx, "zigbuild", *flags, "--target", target.zig]
+
+
+async def build(main_rs: str, target: Target | None = None) -> Build:
     """Builds the port, or returns the binary an identical port was built into before.
 
-    An app's image holds that binary and no cargo (docs/adr/0010). Builds run one at a time.
+    An app's image or bundle holds that binary and no cargo (docs/adr/0010, docs/adr/0024).
+    Builds run one at a time.
 
     Args:
         main_rs: The port's source.
+        target: The platform to build for; the one the studio runs on when None.
 
     Returns:
         The build, with its binary unless cargo is missing or the port does not compile.
     """
     key = _fingerprint(main_rs)
-    binary = rust_dir() / "bin" / key
+    binary = _binary_path(main_rs, target)
     if binary.is_file():
         return Build(binary, "", 0.0, cached=True)
     if cargo() is None:
         return Build(None, "cargo is not installed; see https://rustup.rs", 0.0)
+    if target is not None:
+        problem = _cross_problem(target)
+        if problem:
+            return Build(None, problem, 0.0)
     async with _lock:
         if binary.is_file():
             return Build(binary, "", 0.0, cached=True)
@@ -140,16 +239,12 @@ async def build(main_rs: str) -> Build:
         (crate / "src").mkdir(parents=True, exist_ok=True)
         (crate / "Cargo.toml").write_text(CARGO_TOML.format(lib=WORKER_LIB.as_posix()))
         (crate / "src" / "main.rs").write_text(main_rs)
-        target = rust_dir() / "target"
+        target_dir = rust_dir() / "target"
         started = time.monotonic()
         process = await asyncio.create_subprocess_exec(
-            "cargo",
-            "build",
-            "--release",
-            "--quiet",
-            "--message-format=short",
+            *_cargo_command(target),
             cwd=crate,
-            env={**os.environ, "CARGO_TARGET_DIR": str(target)},
+            env={**os.environ, "CARGO_TARGET_DIR": str(target_dir)},
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
@@ -158,6 +253,8 @@ async def build(main_rs: str) -> Build:
         log = output.decode(errors="replace")
         if process.returncode != 0:
             return Build(None, log[-BUILD_LOG_LIMIT:], seconds)
+        release = target_dir / target.triple / "release" if target else target_dir / "release"
+        windows = target.windows if target else sys.platform == "win32"
         binary.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(target / "release" / "studio-model", binary)
+        shutil.copy2(release / ("studio-model.exe" if windows else "studio-model"), binary)
         return Build(binary, log[-BUILD_LOG_LIMIT:], seconds)

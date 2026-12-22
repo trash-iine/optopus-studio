@@ -125,6 +125,28 @@ docker run -d -p 127.0.0.1:8766:8766 -v optopus-app-data:/data optopus-app-<proj
 Their cases live in the `optopus-app-data` volume, so a newer image started on the same volume
 keeps them. They send exported cases back as files; nothing leaves their machine otherwise.
 
+Without Docker, build a bundle for the customer's system instead: a folder with its own Python,
+the app and the built Rust port, which they unpack and start by double-clicking
+(`docs/adr/0024`):
+
+```bash
+uv run optopus-studio bundle optopus-app-<project>-r<rev>.zip --os windows   # macos, linux, all
+```
+
+It writes `optopus-app-<project>-r<rev>-windows-x64.zip` (a `.tar.gz` for macOS and Linux), about
+40 MB. Windows x64, macOS on Apple Silicon and Linux x64 (glibc 2.28 or later) are built. The
+Python runtime comes from the release `runtimes`, which CI publishes for each `uv.lock`; for the
+system you are on, one is built if none is published. A Rust port is cross-compiled: Windows
+and Linux need `rustup target add x86_64-pc-windows-gnu x86_64-unknown-linux-gnu`, and use
+cargo-zigbuild through uv. A bundle for your own system solves the packaged data before it is
+written (`--no-test` skips this). A bundle for another system has not run until it is started
+there.
+
+The customer unpacks it and double-clicks `start.cmd`, `start.command` or `start.sh`; the app
+opens in the browser. The bundles are not signed, so the first start shows a warning. The
+`README.txt` in the bundle says how to allow it. Cases are kept in `~/.optopus-studio/apps/`,
+so a newer bundle finds them.
+
 ## How it fits together
 
 ```

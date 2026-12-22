@@ -19,7 +19,9 @@ coding agents.
   agent and apps; `apps.py` and `appserver.py` package a revision with its `app.json` and run it
   without the agent (ADR 0009); the frontend shows `components/AppMode.tsx` when `/api/mode`
   says "app". `image.py` and `docker/app.Dockerfile` build a package into a Docker image to hand
-  over (ADR 0010). `frontend.py` serves the built frontend for both servers. `bench.py` judges a
+  over (ADR 0010); `bundle.py` builds it into a folder for Windows, macOS or Linux instead, on a
+  Python runtime `.github/workflows/runtime.yml` publishes for each `uv.lock` (ADR 0024).
+  `frontend.py` serves the built frontend for both servers. `bench.py` judges a
   change of the algorithm on the project's benchmark of instances against a baseline revision,
   whose model re-scores the candidate's solutions (ADR 0013); `candidates.py` saves the work
   files as candidates with their hypotheses, races several against the incumbent at once and
@@ -61,9 +63,9 @@ coding agents.
   web search, and only in a project whose `web_search` switch is on (ADR 0016).
 - The agent signs in with the Claude Code or Codex login; do not add API-key handling (ADR 0003,
   ADR 0012).
-- The Agent SDK is in the `studio` dependency group, which an app's image leaves out: nothing an
-  app runs (`appserver.py`, `apps.py` and what they import) may import `agent*.py` or `app.py`
-  (ADR 0010; `tests/test_image.py` checks it).
+- The Agent SDK is in the `studio` dependency group, which an app's image and a bundle's runtime
+  leave out: nothing an app runs (`appserver.py`, `apps.py`, `bundle.py` and what they import)
+  may import `agent*.py` or `app.py` (ADR 0010, ADR 0024; `tests/test_image.py` checks it).
 - Uploaded data reaches a model only through `instance.json` (ADR 0004); never let `model.py`
   read `uploads/`, or a revision stops being reproducible on its own.
 - English in code, comments and docs (the one exception: the translation in `docs/ja/`); the chat

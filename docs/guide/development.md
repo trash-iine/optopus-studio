@@ -68,6 +68,7 @@ replaces the Python worker without touching the GUI
 | `tune.py` | tune a heuristic's settings by racing them on the benchmark |
 | `apps.py`, `appserver.py` | package a revision with its `app.json`, and serve it without the agent |
 | `image.py`, `docker/app.Dockerfile` | build a package into a Docker image |
+| `bundle.py` | build a package into a folder for Windows, macOS or Linux, on a runtime CI publishes |
 | `frontend.py` | serves the built frontend for both servers |
 | `docs.py` | fetches the optopus-py guide pages the agent reads |
 | `frontend/` | React + Vite + ECharts; `src/generated/` is generated, never edit it |
@@ -118,11 +119,12 @@ uv run ruff check . && uv run ruff format --check .
 (cd workers/rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
 ```
 
-Two sets of tests run only when asked for:
+Three sets of tests run only when asked for:
 
 ```bash
 uv run pytest -m network   # reads from GitHub: the docs pages the agent reads, the vendored core
 uv run pytest -m docker    # builds and runs an app's image; needs Docker
+uv run pytest -m bundle    # builds this system's bundle and runs it; needs the built frontend
 ```
 
 Tests use tiny instances and stay under `tmp_path`.
@@ -179,3 +181,4 @@ Read the ADR before changing a boundary it describes:
 | [0014](../adr/0014-tune-settings-by-racing.md) | a heuristic's settings are tuned by racing them on the benchmark |
 | [0022](../adr/0022-show-the-agent-attached-images.md) | the agent is shown the images a user attaches |
 | [0023](../adr/0023-how-the-agent-reaches-other-models.md) | when to add another way to reach a model (proposed) |
+| [0024](../adr/0024-bundle-an-app-for-each-operating-system.md) | a packaged app is also bundled for each operating system |

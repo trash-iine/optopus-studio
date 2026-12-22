@@ -1,0 +1,79 @@
+name: Runtime
+
+# The Python runtime an app's bundle runs on (docs/adr/0024), built on each system and published
+# on the release "runtimes", where `optopus-studio bundle` fetches it. It holds uv.lock's
+# dependencies without the agent, and nothing of a project or a customer.
+on:
+  push:
+    branches: [main]
+    paths:
+      - uv.lock
+      - src/optopus_studio/bundle.py
+      - .github/workflows/runtime.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+          - runner: macos-latest
+          # glibc 2.28, so the bundle runs on Linux from RHEL 8 and Debian 10 on.
+          - runner: ubuntu-latest
+            container: quay.io/pypa/manylinux_2_28_x86_64
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      # optopus is built from its pinned commit.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10.3.0
+      # The build imports only the standard library, so nothing of the studio is installed.
+      - name: Build the runtime
+        env:
+          PYTHONPATH: src
+        run: uv run --no-project --python 3.12 python -m optopus_studio.cli runtime --output dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime-${{ matrix.runner }}
+          path: dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: runtime-*
+          merge-multiple: true
+          path: dist
+      # A runtime is named by what it is built from, so one already published is kept: the
+      # bundles built on it were checked against its digest.
+      - name: Upload the runtimes not published yet
+        run: |
+          if ! gh release view runtimes > /dev/null 2>&1; then
+            gh release create runtimes --prerelease --title "Runtimes of app bundles" \
+              --notes "The Python runtimes optopus-studio bundle builds on (docs/adr/0024)."
+          fi
+          published=$(gh release view runtimes --json assets --jq '.assets[].name')
+          for file in dist/*.tar.gz; do
+            if grep -qxF "$(basename "$file")" <<< "$published"; then
+              echo "already published: $(basename "$file")"
+            else
+              gh release upload runtimes "$file"
+            fi
+          done

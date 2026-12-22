@@ -12,7 +12,8 @@ from tests.test_apps import packaged
 
 
 def test_an_app_runs_without_the_agent():
-    code = "import sys, optopus_studio.appserver, optopus_studio.image, optopus_studio.cli; "
+    code = "import sys, optopus_studio.appserver, optopus_studio.image, optopus_studio.cli, "
+    code += "optopus_studio.bundle; "
     code += "agents = ['claude_agent_sdk', 'optopus_studio.agent', 'optopus_studio.agent_claude', "
     code += "'optopus_studio.agent_codex', 'optopus_studio.app']; "
     code += "print([m for m in agents if m in sys.modules])"
