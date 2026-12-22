@@ -29,7 +29,31 @@ jobs:
       - name: Ruff format
         run: uv run --no-sync ruff format --check .
 
+  # TEMPORARY, to find which test file stops the runner: one job per file. Reverted once found.
+  python-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [test_agent_claude, test_agent_codex, test_agent_tools, test_app, test_apps, test_bench, test_bundle, test_campaign, test_candidates, test_compose, test_dependencies, test_diagnosis, test_docs, test_image, test_profile, test_projects, test_recipes, test_runner, test_rust_worker, test_schema, test_tables, test_tune, test_worker]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: workers/rust
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Tests
+        timeout-minutes: 12
+        run: uv run --no-sync pytest -v --durations=10 tests/${{ matrix.file }}.py
+
   python:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
