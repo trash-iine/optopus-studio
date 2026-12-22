@@ -74,8 +74,14 @@ def test_the_launchers_start_the_bundles_python_on_the_package():
 def test_a_windows_bundle_is_a_zip_of_the_package_runtime_and_app(home, tmp_path):
     system = SYSTEMS["windows"]
     path = packaged(home, tmp_path)
+    # The fake runtime cannot run, so no self-test even when Windows is this machine's system.
     built = bundle.build_bundle(
-        path, system, tmp_path / "out", fake_runtime(tmp_path, system), repo=fake_repo(tmp_path)
+        path,
+        system,
+        tmp_path / "out",
+        fake_runtime(tmp_path, system),
+        test=False,
+        repo=fake_repo(tmp_path),
     )
     assert built.archive.suffix == ".zip"
     assert not built.tested
@@ -106,6 +112,7 @@ def test_a_linux_bundle_keeps_its_launcher_executable(home, tmp_path):
         system,
         tmp_path / "out",
         fake_runtime(tmp_path, system),
+        test=False,
         repo=fake_repo(tmp_path),
     )
     assert built.archive.name.endswith("-linux-x64.tar.gz")
