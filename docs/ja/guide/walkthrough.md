@@ -559,6 +559,16 @@ uv run optopus-studio image optopus-app-<project>-r<rev>.zip --save app-r<rev>.t
 [README](https://github.com/trash-iine/optopus-studio/blob/main/README.md#handing-an-app-to-a-customer)(英語)にあります。顧客のケースは顧客の
 マシンに残り、こちらに届くのはエクスポートされたファイルだけです。
 
+Docker が無い顧客には、その OS 向けのバンドルを作ります。展開してダブルクリックで起動できるフォルダです
+([ADR 0024](../../adr/0024-bundle-an-app-for-each-operating-system.md))。
+
+```bash
+uv run optopus-studio bundle optopus-app-<project>-r<rev>.zip --os windows   # macos、linux、all
+```
+
+手元と同じ OS 向けのバンドルは作るときにテストされます。別の OS 向けのものは、渡す前に一度その OS で
+起動して確かめてください。
+
 エージェントそのものを替えることもできます。チャットの下の **Agent** メニューで、エージェントが作業して
 いないときに、プロジェクトを Claude と Codex の間で切り替えられます。切り替えた先のエージェントは、
 次のメッセージでそれまでの会話を読み、プロジェクトのファイルから続けます。**Model** と **Effort** では、

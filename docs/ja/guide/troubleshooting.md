@@ -174,6 +174,25 @@ Codex の app-server が終了しました。メッセージの続きは、そ�
 起動してから、やり直してください。Apple Silicon ではビルドが `linux/amd64` をエミュレートするため
 10 分ほどかかりますが、想定どおりです。
 
+### バンドルのビルドに失敗する
+
+- `no runtime for <system> matches this uv.lock`: 依存が変わり、そのランタイムを CI がまだ公開して
+  いません。変更が `main` に入ると公開されます(ワークフロー `runtime.yml`。手動でも実行できます)。
+  または、その OS で `uv run optopus-studio runtime` を実行して作り、`--runtime` で渡します。
+- `the Rust target ... is not installed`: メッセージにある `rustup target add` を実行します。
+- `the frontend is not built`: `frontend/` で `npm ci && npm run build` を実行します。
+- `the bundle does not solve the packaged data`: 手元の OS 向けのバンドルを試したところ失敗しました。
+  メッセージの最後にエラーがあります。`--no-test` を付けるとそのまま作ります。
+
+### 顧客のマシンでバンドルが起動しない
+
+- Windows で「PC が保護されました」と出る: **詳細情報** から **実行** を選びます。展開する前に zip の
+  プロパティで **許可する** にチェックしておくと出ません。Windows はパスの長さに上限があるので、
+  `C:\apps` のような短いパスに展開してください。
+- macOS で、開けない、または開発元を検証できないと出る: バンドルに署名がないためです。ターミナルで
+  `xattr -dr com.apple.quarantine <フォルダ>` を一度実行します。
+- Linux でファイルが見つからないと出る: glibc が 2.28 より古い環境です。Docker イメージを使ってください。
+
 ## やり直す
 
 studio を止め、`~/.optopus-studio/projects/` の下のプロジェクトのフォルダ、または `~/.optopus-studio`

@@ -53,9 +53,13 @@ known-third-party = ["optopus"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Tests that read from GitHub or build Docker images run only when asked for:
-# uv run pytest -m network, uv run pytest -m docker
-addopts = "-m 'not network and not docker'"
-markers = ["network: reads from GitHub", "docker: builds and runs an app's image"]
+# Tests that read from GitHub, build Docker images or build a runtime run only when asked for:
+# uv run pytest -m network, uv run pytest -m docker, uv run pytest -m bundle
+addopts = "-m 'not network and not docker and not bundle'"
+markers = [
+    "network: reads from GitHub",
+    "docker: builds and runs an app's image",
+    "bundle: builds this system's bundle and runs it",
+]
 # A test still running after this long has its threads' stacks printed, to show where it hangs.
 faulthandler_timeout = 180

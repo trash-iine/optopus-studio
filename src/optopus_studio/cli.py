@@ -10,12 +10,18 @@ import argparse
 import asyncio
 import logging
 import os
+import socket
+import sys
 from pathlib import Path
 
 # The agent on Claude signs in with Claude Code's login. An exported key would take precedence in
 # the Claude Code CLI the SDK starts, so drop it before anything reads the environment. (The agent
 # on Codex starts its app-server without OpenAI's keys: agent_codex.py.)
 CREDENTIAL_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# The port an app serves on unless told otherwise.
+APP_PORT = 8766
+# The systems `bundle --os` takes (bundle.SYSTEMS), here so --help needs no import.
+SYSTEM_NAMES = ("windows", "macos", "linux")
 
 
 def use_claude_code_login() -> list[str]:
@@ -49,7 +55,12 @@ def main() -> None:
         help="a zip the studio's Package button made, or the folder it unpacked into",
     )
     run_app.add_argument("--host", default="127.0.0.1")
-    run_app.add_argument("--port", type=int, default=8766)
+    run_app.add_argument("--port", type=int, help=f"the port to serve on; {APP_PORT} by default")
+    run_app.add_argument(
+        "--open",
+        action="store_true",
+        help="open the app in the browser once it serves; another port when the default is taken",
+    )
     checks = run_app.add_mutually_exclusive_group()
     checks.add_argument(
         "--prepare",
@@ -73,9 +84,53 @@ def main() -> None:
     image.add_argument(
         "--no-test", action="store_true", help="skip solving the packaged data in the image"
     )
+    bundle = commands.add_parser(
+        "bundle",
+        help="build a packaged app into a folder for Windows, macOS or Linux that runs without "
+        "Docker (docs/adr/0024)",
+    )
+    bundle.add_argument(
+        "package",
+        type=Path,
+        help="a zip the studio's Package button made, or the folder it unpacked into",
+    )
+    bundle.add_argument(
+        "--os",
+        dest="systems",
+        action="append",
+        choices=(*SYSTEM_NAMES, "all"),
+        required=True,
+        help="the system to build for; repeat it, or give all",
+    )
+    bundle.add_argument(
+        "--runtime", type=Path, help="a runtime's tar.gz to use, as `runtime` builds it"
+    )
+    bundle.add_argument(
+        "--output", type=Path, default=Path(), help="the folder to write the archives to"
+    )
+    bundle.add_argument(
+        "--no-test", action="store_true", help="skip solving the packaged data in the bundle"
+    )
+    runtime = commands.add_parser(
+        "runtime",
+        help="build the Python runtime a bundle for this system runs on, as CI publishes it",
+    )
+    runtime.add_argument(
+        "--output", type=Path, default=Path(), help="the folder to write the tar.gz to"
+    )
+    runtime.add_argument(
+        "--name", action="store_true", help="only print the file name the runtime would have"
+    )
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    # Before uvicorn: CI builds a runtime with nothing of the studio's dependencies installed.
+    if args.command == "runtime":
+        build_runtime(parser, args)
+        return
+    if args.command == "bundle":
+        build_bundles(parser, args)
+        return
     import uvicorn
 
     if args.command == "image":
@@ -92,7 +147,10 @@ def main() -> None:
             server = create_app(args.package)
         except (OSError, ProjectError) as exc:
             parser.error(f"cannot open {args.package}: {exc}")
-        uvicorn.run(server, host=args.host, port=args.port)
+        if args.open:
+            serve_and_open(parser, server, args.host, args.port)
+        else:
+            uvicorn.run(server, host=args.host, port=args.port or APP_PORT)
         return
 
     from optopus_studio.agent import agent_choices
@@ -114,6 +172,72 @@ def main() -> None:
         names = ", ".join(dropped)
         logging.info("ignoring %s; the agent on Claude uses the Claude Code login", names)
     uvicorn.run("optopus_studio.app:app", host=args.host, port=args.port, reload=args.reload)
+
+
+def bind(host: str, port: int | None) -> socket.socket:
+    """A socket listening on ``port``, or, when none is given and the default is taken, on any.
+
+    Args:
+        host: The address to listen on.
+        port: The port asked for; ``APP_PORT``, or a free one, when None.
+
+    Returns:
+        The bound socket.
+
+    Raises:
+        OSError: The port asked for is taken.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    for candidate in [port] if port is not None else [APP_PORT, 0]:
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        # On Windows the option would let another server take a port in use.
+        if sys.platform != "win32":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind((host, candidate))
+        except OSError:
+            sock.close()
+            if candidate != 0 and port is None:
+                continue
+            raise
+        return sock
+    raise OSError("no port to bind")  # pragma: no cover
+
+
+def serve_and_open(parser: argparse.ArgumentParser, server, host: str, port: int | None) -> None:
+    """Serves an app and opens it in the browser once it is ready, as a bundle starts it.
+
+    Args:
+        parser: The command line's parser, to exit through.
+        server: The app's ASGI application.
+        host: The address to listen on.
+        port: The port asked for; ``APP_PORT``, or a free one when that is taken, when None.
+    """
+    import threading
+    import time
+    import webbrowser
+
+    import uvicorn
+
+    try:
+        sock = bind(host, port)
+    except OSError as exc:
+        parser.error(f"cannot listen on {host}:{port}: {exc}")
+    shown = f"[{host}]" if ":" in host else host
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else shown}:{sock.getsockname()[1]}"
+    uvicorn_server = uvicorn.Server(uvicorn.Config(server))
+
+    def open_when_ready() -> None:
+        """Waits for the server to start, then opens its page."""
+        while not uvicorn_server.started:
+            if uvicorn_server.should_exit:
+                return
+            time.sleep(0.1)
+        print(f"the app is at {url}; close this window or press Ctrl+C to stop it", flush=True)
+        webbrowser.open(url)
+
+    threading.Thread(target=open_when_ready, daemon=True).start()
+    uvicorn_server.run(sockets=[sock])
 
 
 def check_app(parser: argparse.ArgumentParser, package: Path, self_test: bool) -> None:
@@ -169,6 +293,53 @@ def build_image(parser: argparse.ArgumentParser, args: argparse.Namespace) -> No
     steps += [run_command(tag), "then open http://127.0.0.1:8766"]
     print(f"built {tag}" + (f" and saved it to {args.save}" if args.save else ""))
     print("whoever runs it:\n" + "\n".join(f"  {step}" for step in steps))
+
+
+def build_bundles(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Builds a packaged app's bundle for each system asked for, and says what was built.
+
+    Exits with status 1 when a bundle cannot be built.
+
+    Args:
+        parser: The command line's parser, to exit through.
+        args: The parsed arguments of ``optopus-studio bundle``.
+    """
+    from optopus_studio.bundle import SYSTEMS, BundleError, build_bundle, describe
+
+    names = list(SYSTEMS) if "all" in args.systems else list(dict.fromkeys(args.systems))
+    if args.runtime and len(names) > 1:
+        parser.error("--runtime is for one system; give --os once")
+    for name in names:
+        try:
+            built = build_bundle(
+                args.package, SYSTEMS[name], args.output, args.runtime, not args.no_test
+            )
+        except BundleError as exc:
+            parser.exit(1, f"{name}: {exc}\n")
+        print(describe(built), flush=True)
+
+
+def build_runtime(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Builds the runtime of this system, or prints its file name.
+
+    Exits with status 1 when the runtime cannot be built.
+
+    Args:
+        parser: The command line's parser, to exit through.
+        args: The parsed arguments of ``optopus-studio runtime``.
+    """
+    from optopus_studio import bundle
+
+    system = bundle.this_system()
+    if system is None:
+        parser.exit(1, "bundles are not built for this system\n")
+    if args.name:
+        print(bundle.runtime_name(system, bundle.runtime_key()))
+        return
+    try:
+        print(bundle.build_runtime(args.output))
+    except bundle.BundleError as exc:
+        parser.exit(1, f"{exc}\n")
 
 
 if __name__ == "__main__":

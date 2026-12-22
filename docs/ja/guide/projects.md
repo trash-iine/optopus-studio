@@ -209,5 +209,6 @@ uv run optopus-studio app optopus-app-<project>-r<rev>.zip   # http://127.0.0.1:
 
 利用者は自分のファイルを渡し、値を設定して解きます。結果がおかしいときはケースをエクスポートして
 あなたに送ります。そのケースを studio で **+** から添付すると、エージェントが再現します。この
-リポジトリを持たない人に渡すときは、Docker イメージにビルドします。どちらも
+リポジトリを持たない人に渡すときは、Docker イメージにビルドするか、相手の Windows・macOS・Linux 向けに
+Docker 無しで動くバンドルにします。いずれも
 [README](https://github.com/trash-iine/optopus-studio/blob/main/README.md#packaging-a-model-as-an-app)(英語)に書かれています。

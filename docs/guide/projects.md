@@ -219,5 +219,6 @@ uv run optopus-studio app optopus-app-<project>-r<rev>.zip   # http://127.0.0.1:
 
 Its user gives their own files, sets the values, solves, and sends you an exported case when
 something looks wrong. Attach that case with **+** in the studio and the agent reproduces it. To
-hand an app to someone without this repository, build it into a Docker image. Both are described
+hand an app to someone without this repository, build it into a Docker image, or into a bundle
+for their Windows, macOS or Linux that runs without Docker. All are described
 in the [README](https://github.com/trash-iine/optopus-studio/blob/main/README.md#packaging-a-model-as-an-app).

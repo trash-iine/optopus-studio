@@ -72,6 +72,39 @@ jobs:
         timeout-minutes: 20
         run: uv run --no-sync pytest -v -m docker
 
+  # An app's bundle (docs/adr/0024) for each system, built from the knapsack example and run
+  # from its launcher.
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      # The studio itself runs on Windows only under WSL; this test packages a model on Windows
+      # with the files read as a bundle reads them.
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      # Node as mise.toml pins it: the bundle carries the built frontend.
+      - uses: jdx/mise-action@v5
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install, building optopus from the pinned optopus-py commit
+        run: uv sync --locked
+      - name: Build and run the bundle
+        timeout-minutes: 25
+        run: uv run --no-sync pytest -v -m bundle
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -69,6 +69,7 @@ browser (React)  <-- WebSocket: ServerEvent / ClientEvent -->  backend (FastAPI,
 | `tune.py` | ヒューリスティックの設定をベンチマーク上のレースで調整する |
 | `apps.py`、`appserver.py` | リビジョンを `app.json` 付きでパッケージ化し、エージェント無しで提供する |
 | `image.py`、`docker/app.Dockerfile` | パッケージを Docker イメージにビルドする |
+| `bundle.py` | パッケージを Windows・macOS・Linux 向けのフォルダにする。ランタイムは CI が公開する |
 | `frontend.py` | 両サーバーにビルド済みのフロントエンドを提供する |
 | `docs.py` | エージェントが読む optopus-py のガイドのページを取得する |
 | `frontend/` | React + Vite + ECharts。`src/generated/` は生成物なので編集しない |
@@ -117,11 +118,12 @@ uv run ruff check . && uv run ruff format --check .
 (cd workers/rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
 ```
 
-次の 2 つのテスト群は、指定したときだけ実行されます。
+次の 3 つのテスト群は、指定したときだけ実行されます。
 
 ```bash
 uv run pytest -m network   # GitHub から読む: エージェントが読むドキュメントのページ、vendor された core
 uv run pytest -m docker    # アプリのイメージをビルドして動かす。Docker が必要
+uv run pytest -m bundle    # この OS 向けのバンドルをビルドして動かす。ビルド済みの frontend が必要
 ```
 
 テストは小さなインスタンスを使い、`tmp_path` の中で完結させます。
@@ -179,3 +181,4 @@ ADR が述べている境界を変える前に、その ADR を読んでくだ�
 | [0014](../../adr/0014-tune-settings-by-racing.md) | ヒューリスティックの設定はベンチマーク上のレースで調整する |
 | [0022](../../adr/0022-show-the-agent-attached-images.md) | 添付された画像をエージェントに見せる |
 | [0023](../../adr/0023-how-the-agent-reaches-other-models.md) | モデルへの別の接続方式をいつ足すか(提案) |
+| [0024](../../adr/0024-bundle-an-app-for-each-operating-system.md) | パッケージ化したアプリを OS ごとのバンドルにもする |

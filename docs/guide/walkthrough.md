@@ -535,6 +535,16 @@ The customer loads and runs it with Docker alone; the
 [README](https://github.com/trash-iine/optopus-studio/blob/main/README.md#handing-an-app-to-a-customer) has the commands. Their cases stay on
 their machine, and reach you only as the files they export.
 
+If they have no Docker, build a bundle for their system instead: a folder they unpack and start
+with a double-click ([ADR 0024](../adr/0024-bundle-an-app-for-each-operating-system.md)):
+
+```bash
+uv run optopus-studio bundle optopus-app-<project>-r<rev>.zip --os windows   # macos, linux, all
+```
+
+A bundle for your own system is tested as it is built; start one for another system there
+once before you hand it over.
+
 The agent itself can change hands too. The **Agent** menu under the chat switches the project
 between Claude and Codex while the agent is idle; the other agent reads the conversation so far
 with its next message and carries on from the project's files. **Model** and **Effort** choose

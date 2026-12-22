@@ -167,6 +167,26 @@ revision` lists what is wrong; ask the agent to fix it.
 daemon) and try again. On Apple Silicon the build emulates `linux/amd64` and takes about ten
 minutes; that is expected.
 
+### Building a bundle fails
+
+- `no runtime for <system> matches this uv.lock`: the dependencies changed and CI has not
+  published their runtime yet. It does when the change reaches `main` (the workflow
+  `runtime.yml`, which can also be run by hand). Or build one on that system with
+  `uv run optopus-studio runtime` and pass it with `--runtime`.
+- `the Rust target ... is not installed`: run the `rustup target add` the message gives.
+- `the frontend is not built`: run `npm ci && npm run build` in `frontend/`.
+- `the bundle does not solve the packaged data`: the bundle for this system was tried and failed;
+  the message ends with its error. `--no-test` builds it anyway.
+
+### A bundle does not start on the customer's machine
+
+- Windows says it protected the PC: choose **More info**, then **Run anyway**. Ticking
+  **Unblock** in the zip's properties before unzipping avoids it. Unzip to a short path, such as
+  `C:\apps`: Windows limits a path's length.
+- macOS says the file cannot be opened or that its developer cannot be verified: the bundle is
+  not signed. Run `xattr -dr com.apple.quarantine <the folder>` once in Terminal.
+- Linux says the file is not found: the system's glibc is older than 2.28; use the Docker image.
+
 ## Starting over
 
 Stop the studio and delete a project's folder under `~/.optopus-studio/projects/`, or the whole
